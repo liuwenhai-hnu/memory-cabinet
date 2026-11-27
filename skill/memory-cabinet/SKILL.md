@@ -8,6 +8,7 @@ description: 当用户要求接续旧任务、记住进度/决定、纠正旧事
 本 Skill 支持两种调用方式，按当前环境自动选择：
 1. **已接入 MCP 工具（优先，最顺手）**：直接调用 `memory_boot`、`memory_brief`、`memory_read_card`、`memory_propose`、`memory_promote`、`memory_reject`、`memory_record`、`memory_forget`、`memory_supersede`、`memory_audit`。
 2. **仅使用本地脚本（无 MCP 环境通用）**：运行 `node ~/.memory-cabinet/runtime/cli.mjs <子命令>`（或在仓库内用 `node packages/core/cli.mjs` / `node skill/memory-cabinet/scripts/memory_brief.mjs`）。
+3. **本机系统说明**：当用户询问「记忆柜是什么 / 怎么运作 / 如何配置」时，优先读取 `~/.memory-cabinet/README.md`。
 
 ---
 

@@ -197,7 +197,7 @@ export function searchVault(
 
   // 5. Optional deep scan of archive/ (.md, .txt, and conversation/index .jsonl)
   if (deep && fs.existsSync(dataDir)) {
-    const skipNames = new Set(['HOT.md', 'NOW.md', 'EVENTS.md', 'CANDIDATES.md', 'MIGRATION.md', 'S0_HANDOFF.md']);
+    const skipNames = new Set(['HOT.md', 'NOW.md', 'EVENTS.md', 'CANDIDATES.md', 'MIGRATION.md', 'S0_HANDOFF.md', 'README.md']);
     const walk = (dir) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         if (entry.name.startsWith('.')) continue;

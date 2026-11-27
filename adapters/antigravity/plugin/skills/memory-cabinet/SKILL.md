@@ -9,6 +9,7 @@ description: 当用户要求接续旧任务、记住偏好与决定、纠正或�
 - **首选 MCP 工具**：`memory_boot`、`memory_brief`、`memory_read_card`、`memory_propose`、`memory_promote`、`memory_reject`、`memory_record`、`memory_forget`、`memory_supersede`、`memory_audit`、`memory_open_panel`。
 - **兜底命令**（若当前会话未启用 MCP）：`node ~/.memory-cabinet/runtime/cli.mjs <命令>`。
 - **右侧只读面板**：当用户想可视化检查便签、候选区或巡检结果，且 `memory-cabinet/panel` sidecar 已运行时，可提供一键链接 `[记忆柜](sidecar://memory-cabinet/panel/)`；不要在用户刚关闭面板后重复刷出。
+- **架构与用法说明**：当用户询问「记忆柜是什么 / 怎么运作 / 有哪些层与工具」时，优先读取 `~/.memory-cabinet/README.md` 获取完整系统说明。
 
 ## 核心纪律
 1. **默认保守写入**：没有用户明确说「记住这个」前，只把潜在长期事实写进 `CANDIDATES.md`（调 `memory_propose`），不擅改 `HOT.md` 或 `EVENTS.md`。

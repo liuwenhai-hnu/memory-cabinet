@@ -6,6 +6,7 @@ description: 跨端个人记忆柜：在新对话开局按需读取个人偏好�
 # 记忆柜（Codex 适配版）
 
 Codex 与 Antigravity、DSH 共用你本机的同一套本地记忆柜（默认位于 `~/.memory-cabinet/`，支持环境变量 `MEMORY_CABINET_HOME`）。
+当用户询问「记忆柜是什么 / 怎么运作 / 有哪些层和工具」时，优先读取 `~/.memory-cabinet/README.md` 获取完整系统说明书。
 
 ## 调用优先级
 1. **已连接 `memory_cabinet` MCP 服务时（推荐）**：直接调用 MCP 工具：

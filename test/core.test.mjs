@@ -61,6 +61,8 @@ console.log('Memory Cabinet · Core Tests');
   assert.ok(res.created.includes('EVENTS.md'));
   assert.ok(res.created.includes('CANDIDATES.md'));
   assert.ok(res.created.includes('config.json'));
+  assert.ok(res.created.includes('README.md'));
+  assert.equal(searchVault(root, { keywords: ['记忆柜'], deep: true }).length, 0);
 
   const audit = auditVault(root);
   assert.equal(audit.ok, true);

@@ -175,8 +175,8 @@ Key traits:
   "version": 1,
   "autonomy": "conservative",
   "maxHotChars": 3000,
-  "maxNowChars": 1200,
-  "maxHandoffChars": 1500,
+  "maxNowChars": 800,
+  "maxHandoffChars": 700,
   "candidateStaleDays": 7,
   "defaultNowDays": 14
 }
@@ -355,20 +355,29 @@ npm run mcp
 ```text
 memory-cabinet/
 ├── packages/
-│   ├── core/            # 解析器、加锁原子写、中英+JSONL检索、跨文件巡检、统一 CLI
-│   ├── mcp-server/      # 零依赖 stdio MCP 服务（12 工具 + MCP Apps 只读 UI 资源）
-│   └── ui/              # 共享纯只读前端渲染器与 127.0.0.1 HTTP 服务
+│   ├── core/            # 解析器、加锁原子写(ops/*)、中英+JSONL检索、跨文件巡检、CLI → packages/core/README.md
+│   ├── mcp-server/      # 零依赖 stdio MCP 服务（12 工具 + MCP Apps 只读 UI 资源） → packages/mcp-server/README.md
+│   └── ui/              # 共享纯只读前端渲染器与 127.0.0.1 HTTP 服务 → packages/ui/README.md
 ├── adapters/
-│   ├── antigravity/     # Antigravity 完整插件（Hook + MCP + Sidecar + Skill + Rules）
-│   ├── codex/           # Codex Skill + config.toml 示例 + AGENTS.md 规则片段
-│   └── dsh/             # 升级版 DSH 注入/面板插件 + QQ/微信范围隔离文档
-├── skill/               # 跨客户端通用独立 Skill（无 MCP 兜底脚本 + 模板）
+│   ├── antigravity/     # Antigravity 完整插件（Hook + MCP + Sidecar + Skill） → adapters/antigravity/README.md
+│   ├── codex/           # Codex Skill + config.toml 示例 + 规则片段 → adapters/codex/README.md
+│   └── dsh/             # 升级版 DSH 注入/面板插件 + QQ/微信范围隔离 → adapters/dsh/README.md
+├── skill/               # 跨客户端通用独立 Skill（无 MCP 兜底脚本 + 模板） → skill/README.md
 ├── scripts/install.mjs  # 跨端安装器与独立运行时打包器
 ├── examples/synthetic/  # 100% 虚构合成演示库（零真实个人信息）
 ├── test/                # 自动化回归测试套件（core / mcp / ui / run-all）
 ├── 先看这个.md           # 面向非开发者的 5 分钟极速上手手册
 └── README.md            # 本完整文档
 ```
+
+**各模块详细文档直达**：
+- 核心引擎与 CLI：[packages/core/README.md](./packages/core/README.md)
+- MCP 服务与 Codex MCP Apps：[packages/mcp-server/README.md](./packages/mcp-server/README.md)
+- 只读面板与安全契约：[packages/ui/README.md](./packages/ui/README.md)
+- Antigravity 插件：[adapters/antigravity/README.md](./adapters/antigravity/README.md)
+- Codex 桌面端 / CLI 接入：[adapters/codex/README.md](./adapters/codex/README.md)
+- DSH 双插件与搬家指南：[adapters/dsh/README.md](./adapters/dsh/README.md)
+- 独立 Skill 兜底包：[skill/README.md](./skill/README.md)
 
 运行全套 5 组（42 项）自动化测试：
 
