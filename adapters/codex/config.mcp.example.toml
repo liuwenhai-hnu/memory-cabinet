@@ -1,0 +1,7 @@
+# 将下面一段合并到 ~/.codex/config.toml 即可让 Codex 与 Antigravity 共用同一个本地记忆柜 MCP。
+# 注意把 $HOME 替换或保留由外层 shell 解析（建议使用真实安装脚本 scripts/install.mjs 自动写入）。
+
+[mcp_servers.memory_cabinet]
+command = "/bin/sh"
+args = ["-c", "PATH=\"$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\" exec node \"$HOME/.memory-cabinet/runtime/mcp-server.mjs\""]
+startup_timeout_sec = 30

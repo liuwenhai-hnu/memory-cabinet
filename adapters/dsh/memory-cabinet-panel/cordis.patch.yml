@@ -1,0 +1,12 @@
+# Bundle patch layer: 往宿主里插一行（页面插件）。
+#
+# 可选配置：
+#   config:
+#     root: ~/.memory-cabinet       # 记忆柜根目录；不写就退回宿主默认目录或全局库
+#     routePath: /memory-cabinet-panel
+#     maxCards: 60
+#     maxCardChars: 1200
+#     maxLogRows: 30
+- insert:
+    - id: memory-cabinet-panel
+      name: memory-cabinet-panel

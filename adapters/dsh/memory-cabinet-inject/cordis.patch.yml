@@ -1,0 +1,17 @@
+# Bundle patch layer: 往宿主里插一行插件。
+# 本插件不写记忆数据，只读 HOT.md、NOW.md 与 S0_HANDOFF.md。
+#
+# 可选配置：
+#   config:
+#     root: ~/.memory-cabinet      # 记忆柜根目录（或留空自动按工作区/全局找）
+#     useGlobalVault: true         # 跨项目共享 ~/.memory-cabinet 时设为 true
+#     allowAnyCwd: true            # 配了全局 root 后允许所有会话目录接入
+#     scopes: ["all", "main", "critical"] # 外部 QQ/微信通道请改为 ["all", "critical"]
+#     maxHotChars: 3000            # 便签字数上限
+#     maxNowChars: 800             # 近况字数上限
+#     maxHandoffChars: 700         # 交接卡字数上限
+#     order: 40                    # 在系统提示里的位置
+#     log: true                    # 是否写注入记录
+- insert:
+    - id: memory-cabinet-inject
+      name: memory-cabinet-inject

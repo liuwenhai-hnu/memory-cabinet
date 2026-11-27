@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "autonomy": "conservative",
+  "maxHotChars": 3000,
+  "maxNowChars": 800,
+  "maxHandoffChars": 700,
+  "candidateStaleDays": 7,
+  "defaultNowDays": 14
+}

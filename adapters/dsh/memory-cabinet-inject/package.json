@@ -1,0 +1,21 @@
+{
+  "name": "memory-cabinet-inject",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "每轮把便签、有效近况与交接注入系统提示的薄插件（支持可见范围过滤、只读、无第三方依赖）",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

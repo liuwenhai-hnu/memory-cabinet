@@ -1,0 +1,12 @@
+node_modules/
+.DS_Store
+Thumbs.db
+/memory/
+/.memory/
+/.memory-cabinet/
+/examples/synthetic/memory/logs/
+*.log
+*.jsonl
+*.bak
+.cabinet.lock
+*.tmp.*

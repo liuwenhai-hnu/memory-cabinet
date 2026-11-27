@@ -1,0 +1,22 @@
+{
+  "name": "memory-cabinet",
+  "version": "1.0.0",
+  "private": false,
+  "license": "MIT",
+  "type": "module",
+  "description": "跨 AI 客户端共用的本地分层个人记忆柜（零第三方依赖 · Markdown 可审计 · 只读面板）",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "memory-cabinet": "./packages/core/cli.mjs"
+  },
+  "scripts": {
+    "test": "node test/run-all.mjs",
+    "audit": "node packages/core/cli.mjs audit",
+    "init": "node packages/core/cli.mjs init",
+    "ui": "node packages/ui/server.mjs",
+    "mcp": "node packages/mcp-server/index.mjs",
+    "install-local": "node scripts/install.mjs"
+  }
+}
