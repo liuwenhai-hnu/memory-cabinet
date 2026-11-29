@@ -12,6 +12,7 @@
     "memory-cabinet": "./packages/core/cli.mjs"
   },
   "scripts": {
+    "setup": "node scripts/install.mjs --auto",
     "test": "node test/run-all.mjs",
     "audit": "node packages/core/cli.mjs audit",
     "init": "node packages/core/cli.mjs init",

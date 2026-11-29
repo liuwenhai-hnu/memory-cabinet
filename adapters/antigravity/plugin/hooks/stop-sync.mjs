@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -54,21 +55,21 @@ async function main() {
     return;
   }
 
-  if (payload.transcriptPath) {
-    core.syncAntigravityTranscript({
+  const isDefaultGlobalVault =
+    path.resolve(vaultRoot) === path.resolve(path.join(os.homedir(), '.memory-cabinet'));
+
+  try {
+    core.syncTurnBatch({
       vaultRoot,
       transcriptPath: payload.transcriptPath,
       conversationId: payload.conversationId,
+      syncCodex: isDefaultGlobalVault,
+      codexMaxFiles: 3,
     });
-  }
-
-  try {
-    core.syncAllCodexSessions({ vaultRoot, maxFiles: 3 });
   } catch {
-    /* keep Stop hook non-blocking */
+    /* keep Stop hook non-blocking and never trigger decision:"continue" */
   }
 
-  // Never emit decision:"continue" from Stop hook
   process.stdout.write('{}');
 }
 

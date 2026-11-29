@@ -85,7 +85,17 @@ try {
   // 2. Tools list & MCP Apps UI metadata (Codex global sidebar entrypoint + icons)
   const toolsRes = await rpc('tools/list', {});
   const names = toolsRes.result.tools.map((t) => t.name);
-  for (const expected of ['memory_boot', 'memory_brief', 'memory_read_card', 'memory_propose', 'memory_promote', 'memory_forget', 'memory_supersede', 'memory_open_panel']) {
+  for (const expected of [
+    'memory_boot',
+    'memory_brief',
+    'memory_read_card',
+    'memory_read_conversation',
+    'memory_propose',
+    'memory_promote',
+    'memory_forget',
+    'memory_supersede',
+    'memory_open_panel',
+  ]) {
     assert.ok(names.includes(expected), `缺少工具 ${expected}`);
   }
   const openPanelTool = toolsRes.result.tools.find((t) => t.name === 'memory_open_panel');
@@ -95,7 +105,7 @@ try {
   const panelUri = openPanelTool._meta.ui.resourceUri;
   assert.match(panelUri, /^ui:\/\/memory-cabinet\/panel-[0-9a-f]{12}\.html$/);
   assert.equal(openPanelTool._meta['openai/ui']?.entrypoints?.[0]?.type, 'global');
-  ok('tools/list 暴露全部 12 个工具与 MCP Apps 全局只读面板元信息（含防缓存内容哈希 URI）');
+  ok('tools/list 暴露全部 13 个工具与 MCP Apps 全局只读面板元信息（含防缓存内容哈希 URI）');
 
   // 3. Propose -> blocked unconfirmed promote -> confirmed promote -> brief -> read_card -> forget
   const propRes = await rpc('tools/call', {
@@ -137,9 +147,33 @@ try {
   const readRes = await rpc('tools/call', { name: 'memory_read_card', arguments: { cardId } });
   assert.match(readRes.result.content[0].text, /验证了 MCP 协议/);
 
+  // Sync a synthetic conversation file and verify memory_read_conversation + path traversal defense
+  const convFile = path.join(tmpVault, 'archive', 'conversations', 'antigravity', '2026-11', 'mcp-conv.jsonl');
+  fs.mkdirSync(path.dirname(convFile), { recursive: true });
+  fs.writeFileSync(
+    convFile,
+    [
+      JSON.stringify({ ts: '2026-11-30T00:00:00Z', client: 'antigravity', role: 'user', text: '聊一下银河架构' }),
+      JSON.stringify({ ts: '2026-11-30T00:00:05Z', client: 'antigravity', role: 'assistant', text: '银河架构采用三段流水' }),
+    ].join('\n') + '\n',
+    'utf8'
+  );
+  const convBrief = await rpc('tools/call', { name: 'memory_brief', arguments: { keywords: ['银河架构'] } });
+  assert.match(convBrief.result.content[0].text, /银河架构/);
+  const convRead = await rpc('tools/call', {
+    name: 'memory_read_conversation',
+    arguments: { file: 'archive/conversations/antigravity/2026-11/mcp-conv.jsonl', line: 2, radius: 1 },
+  });
+  assert.match(convRead.result.content[0].text, /三段流水/);
+  const convBad = await rpc('tools/call', {
+    name: 'memory_read_conversation',
+    arguments: { file: '../../HOT.md', line: 1 },
+  });
+  assert.equal(convBad.result.isError, true);
+
   const forgetRes = await rpc('tools/call', { name: 'memory_forget', arguments: { cardId, confirmedByUser: true } });
   assert.equal(forgetRes.result.structuredContent.cardRemoved, true);
-  ok('MCP 端到端链路（propose -> 拦截 -> promote -> boot -> brief -> read_card -> forget）全部通过');
+  ok('MCP 端到端链路（propose -> 拦截 -> promote -> boot -> brief -> read_card -> read_conversation -> forget）全部通过');
 
   // 4. Resources list, templates list & read (read-only panel, MCP Apps profile)
   const listRes = await rpc('resources/list', {});

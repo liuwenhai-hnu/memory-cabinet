@@ -14,6 +14,7 @@ import {
   parseEvents,
   promoteCandidate,
   proposeCandidate,
+  readConversationLines,
   readSafe,
   rejectCandidate,
   resolveDataDir,
@@ -79,7 +80,12 @@ const TOOLS = [
         limit: { type: 'integer', minimum: 1, maximum: 20 },
         deep: { type: 'boolean', description: '是否深入检索 archive/（含旧档案与聊天记录 .jsonl）' },
         includeSuperseded: { type: 'boolean', description: '是否包含已被替代的历史旧卡' },
-        includePrivate: { type: 'boolean', description: '是否包含 PRIVATE.md / MEDS.md 等私密归档（默认 false，仅相关话题且主对话按需开启）' },
+        includePrivate: { type: 'boolean', description: '是否包含 PRIVATE.md 等私密归档（默认 false，仅相关话题且主对话按需开启）' },
+        scopes: {
+          type: 'array',
+          items: { type: 'string', enum: ['all', 'main', 'critical'] },
+          description: '允许检索的可见范围，主对话默认 ["all","main","critical"]，外部通道传 ["all","critical"]',
+        },
         root: { type: 'string' },
       },
     },
@@ -92,6 +98,26 @@ const TOOLS = [
       required: ['cardId'],
       properties: {
         cardId: { type: 'string' },
+        root: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'memory_read_conversation',
+    description: '只读读取已同步跨端对话（archive/conversations/*.jsonl）中命中的第 N 行及前后上下文。',
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: { type: 'string', description: 'memory_brief 返回的对话文件路径' },
+        line: { type: 'integer', minimum: 1, description: '目标命中行号（默认 1）' },
+        radius: { type: 'integer', minimum: 0, maximum: 20, description: '前后各多读几行（默认 4，最大 20）' },
+        charOffset: { type: 'integer', minimum: 0, description: '当单条回答超过 10000 字时用于续读的起始字偏移量' },
         root: { type: 'string' },
       },
     },
@@ -302,12 +328,16 @@ function handleToolCall(name, rawArgs) {
       }
       const rawLimit = args.limit === undefined ? 5 : Number(args.limit);
       const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(20, Math.floor(rawLimit)) : 5;
+      const scopes = Array.isArray(args.scopes)
+        ? args.scopes.filter((s) => typeof s === 'string' && s.trim())
+        : undefined;
       const hits = searchVault(vaultRoot, {
         keywords,
         limit,
         deep: Boolean(args.deep),
         includeSuperseded: Boolean(args.includeSuperseded),
         includePrivate: args.includePrivate === true,
+        scopes,
       });
       const text = hits.length
         ? hits.map((h) => `[${h.id}] ${h.title} (${h.file}:${h.line})\n  ${h.snippet}`).join('\n')
@@ -327,6 +357,21 @@ function handleToolCall(name, rawArgs) {
       return {
         content: [{ type: 'text', text: `## ${card.id}｜${card.title}\n${card.fullBody}` }],
         structuredContent: card,
+      };
+    }
+
+    case 'memory_read_conversation': {
+      const file = typeof args.file === 'string' ? args.file.trim() : '';
+      if (!file) return { isError: true, content: [{ type: 'text', text: 'file 必须是非空字符串' }] };
+      const res = readConversationLines(vaultRoot, {
+        file,
+        line: args.line,
+        radius: args.radius,
+        charOffset: args.charOffset,
+      });
+      return {
+        content: [{ type: 'text', text: res.text || '（该行范围暂无内容）' }],
+        structuredContent: res,
       };
     }
 

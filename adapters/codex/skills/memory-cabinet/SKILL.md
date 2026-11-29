@@ -11,7 +11,7 @@ Codex 与 Antigravity、DSH 共用你本机的同一套本地记忆柜（默认�
 ## 调用优先级
 1. **已连接 `memory_cabinet` MCP 服务时（推荐）**：直接调用 MCP 工具：
    - 开局/了解背景：`memory_boot`（`client: "codex"`）
-   - 查旧事与跨端对话：`memory_brief`（卡片无命中时自动搜同步的跨端对话记录） → 命中卡片再 `memory_read_card`
+   - 查旧事与跨端对话：`memory_brief`（卡片无命中时自动搜同步的跨端对话记录） → 命中卡片再 `memory_read_card`，命中对话原文再 `memory_read_conversation`
    - 提议待确认观察：`memory_propose`（`client: "codex"`）
    - 用户点头后写入或直接说「记住这个」：`memory_promote` / `memory_record`
    - 迭代或彻底遗忘：`memory_supersede` / `memory_forget`

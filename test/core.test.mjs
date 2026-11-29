@@ -19,6 +19,7 @@ import {
   parseNow,
   promoteCandidate,
   proposeCandidate,
+  readConversationLines,
   readSafe,
   rejectCandidate,
   searchVault,
@@ -936,6 +937,131 @@ console.log('Memory Cabinet · Core Tests');
   assert.equal(autoHits[0].kind, 'archive-jsonl');
   assert.match(autoHits[0].snippet, /antigravity\/你/);
   ok('跨端完整问答同步、无截断保留、桌面清爽开局（含外端隔离）及无命中自动回搜全通过');
+}
+
+// 13. Red-team round-3 regressions: bigram non-short-circuit, sliding-window snippet around emoji,
+//     readConversationLines traversal defense, searchVault scopes isolation, Codex non-deletion on quote,
+//     stop-sync.mjs child process, overview conversations label, and TOML subtable preservation
+{
+  const root = tmpDir('rt3');
+  initVault(root);
+  directRecord(root, {
+    title: '普通芯片笔记',
+    fact: '芯片设计要注意时序与功耗。',
+    targetLayer: 'HOT',
+    hotId: 'U-01',
+    scope: 'all',
+    hotSummary: '关注芯片设计基础。',
+    explicitUserRequest: true,
+  });
+  directRecord(root, {
+    title: '主对话私人线',
+    fact: '只有主对话可见的秘密代号青龙规划。',
+    targetLayer: 'HOT',
+    hotId: 'M-01',
+    scope: 'main',
+    hotSummary: '私人代号青龙规划仅主对话可见。',
+    explicitUserRequest: true,
+  });
+
+  const brainDir = tmpDir('rt3-brain');
+  const convLogs = path.join(brainDir, 'rt3-conv', '.system_generated', 'logs');
+  fs.mkdirSync(convLogs, { recursive: true });
+  const padding = '常规背景说明段落😊'.repeat(350);
+  const fullPath = path.join(convLogs, 'transcript_full.jsonl');
+  fs.writeFileSync(
+    fullPath,
+    JSON.stringify({
+      step_index: 0,
+      created_at: '2026-11-29T12:00:00Z',
+      type: 'USER_INPUT',
+      source: 'USER_EXPLICIT',
+      content: `<USER_REQUEST>\n${padding}\n这里讨论玄武芯片第三阶段验证🎯与时序收敛\n${padding}\n</USER_REQUEST>`,
+    }) + '\n',
+    'utf8'
+  );
+
+  // Stop hook real subprocess sync under MEMORY_CABINET_HOME (must output {} and not touch global Codex)
+  const stopRes = execFileSync(process.execPath, [path.resolve('adapters/antigravity/plugin/hooks/stop-sync.mjs')], {
+    input: JSON.stringify({ transcriptPath: fullPath, workspacePaths: [root], conversationId: 'rt3-conv' }),
+    env: { ...process.env, MEMORY_CABINET_HOME: root },
+    encoding: 'utf8',
+  });
+  assert.equal(stopRes.trim(), '{}');
+
+  // Search for 玄武芯片: HOT.md has "芯片" (2-char bigram hit), yet auto-fallback MUST still search archive/conversations/
+  const fallbackHits = searchVault(root, { keywords: ['玄武芯片'], deep: false });
+  const convHit = fallbackHits.find((h) => h.kind === 'archive-jsonl');
+  assert.ok(convHit, '2字 bigram 命中旧卡时不得短路自动回搜');
+  assert.match(convHit.snippet, /玄武芯片第三阶段验证🎯/);
+  assert.doesNotMatch(convHit.snippet, /\uFFFD/);
+
+  // Searching "antigravity" must NOT match synthetic prefix noise inside every message
+  assert.equal(searchVault(root, { keywords: ['antigravity'], deep: false }).length, 0);
+
+  // External scopes ['all', 'critical'] cannot read main HOT notes or main conversations via searchVault
+  const extSearch = searchVault(root, { keywords: ['青龙规划'], scopes: ['all', 'critical'], deep: false });
+  assert.equal(extSearch.length, 0);
+  const extConvSearch = searchVault(root, { keywords: ['玄武芯片'], scopes: ['all', 'critical'], deep: false });
+  assert.equal(extConvSearch.some((h) => h.kind === 'archive-jsonl'), false);
+
+  // readConversationLines returns target line window and blocks ../ traversal
+  const win = readConversationLines(root, { file: convHit.file, line: convHit.line, radius: 2 });
+  assert.equal(win.startLine, 1);
+  assert.match(win.text, /玄武芯片第三阶段验证/);
+  assert.throws(() => readConversationLines(root, { file: '../../HOT.md', line: 1 }), /越权路径/);
+
+  // Codex normal session citing review marker in turn 2 must NOT delete prior archived chat
+  const codexDir = tmpDir('rt3-codex');
+  const codexSessDir = path.join(codexDir, 'sessions', '2026', '11', '30');
+  fs.mkdirSync(codexSessDir, { recursive: true });
+  const codexFile = path.join(codexSessDir, 'rollout-2026-11-30T00-00-00-rt3-c0de.jsonl');
+  fs.writeFileSync(
+    codexFile,
+    [
+      JSON.stringify({ timestamp: '2026-11-30T00:00:00Z', type: 'session_meta', payload: { id: 'rt3-c0de' } }),
+      JSON.stringify({
+        timestamp: '2026-11-30T00:00:01Z',
+        type: 'response_item',
+        payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: '正常讨论白玉模块验证' }] },
+      }),
+    ].join('\n') + '\n',
+    'utf8'
+  );
+  syncAllChats({ vaultRoot: root, brainDir, codexDir });
+  fs.appendFileSync(
+    codexFile,
+    JSON.stringify({
+      timestamp: '2026-11-30T00:01:00Z',
+      type: 'response_item',
+      payload: {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text: 'The following is the Codex agent history 这是我贴进来的日志示例' }],
+      },
+    }) + '\n',
+    'utf8'
+  );
+  syncAllChats({ vaultRoot: root, brainDir, codexDir });
+  assert.equal(fs.existsSync(path.join(root, 'archive', 'conversations', 'codex', '2026-11', 'rt3-c0de.jsonl')), true);
+
+  // overview labels conversations cleanly in Chinese
+  const ov = buildOverview(root);
+  const convGroup = ov.archive.groups.find((g) => g.name === 'conversations');
+  assert.equal(convGroup?.label, '跨端对话原文');
+
+  // upsertCodexConfigToml preserves custom subtables like [mcp_servers.memory_cabinet.env]
+  const tomlPath = path.join(tmpDir('rt3-toml'), 'config.toml');
+  fs.writeFileSync(
+    tomlPath,
+    '[mcp_servers.memory_cabinet]\ncommand = "old"\n\n[mcp_servers.memory_cabinet.env]\nMEMORY_CABINET_HOME = "~/custom"\n',
+    'utf8'
+  );
+  upsertCodexConfigToml(tomlPath);
+  const nextToml = readSafe(tomlPath);
+  assert.match(nextToml, /\[mcp_servers\.memory_cabinet\.env\]/);
+  assert.match(nextToml, /MEMORY_CABINET_HOME/);
+  ok('红队第三轮对抗回归全通过：Stop子进程同步、bigram不短路、长文居中摘要、越权行读拦截、scopes隔离、Codex防误删、overview与TOML子段保护');
 }
 
 console.log(`\nCore: ${passed} passed`);

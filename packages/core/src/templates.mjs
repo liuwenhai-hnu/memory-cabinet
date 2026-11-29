@@ -138,12 +138,12 @@ export const TEMPLATE_VAULT_README = `# 我的跨端记忆柜（Memory Cabinet�
 
 ---
 
-## 三、12 个跨端 MCP 工具速查
+## 三、13 个跨端 MCP 工具速查
 
 接入 \`memory_cabinet\` MCP 后，Antigravity 和 Codex 都通过同一套工具读写：
-- **只读查看**：\`memory_boot\`（开局读便签与近况）、\`memory_brief\`（按关键词搜卡片或深入翻查档案）、\`memory_read_card\`（读单张事件卡原文）、\`memory_audit\`（健康检查）、\`memory_open_panel\`（打开只读面板）；
-- **候选流程**：\`memory_propose\`（放进候选区，自动防重）、\`memory_promote\`（你点头后转正写进正式记忆）、\`memory_reject\`（驳回留底）；
-- **直接管理**：\`memory_record\`（你明确说「记住这个」时直接写）、\`memory_supersede\`（换新决定同时留住旧卡做对照）、\`memory_forget\`（删掉事件卡并把关联便签一起清干净）、\`memory_archive_now\`（收起过期或做完的近况）。
+- **只读查看**：\`memory_boot\`（开局读便签与近况）、\`memory_brief\`（搜卡片，没找到自动翻对话原文）、\`memory_read_card\`（读单张事件卡原文）、\`memory_read_conversation\`（读命中对话前后几轮）、\`memory_audit\`（健康检查）、\`memory_open_panel\`（打开只读面板）；
+- **候选流程**：\`memory_propose\`（放进候选区，自动防重）、\`memory_promote\`（点头转正写进正式记忆）、\`memory_reject\`（驳回留底）；
+- **直接管理**：\`memory_record\`（记住正式记忆）、\`memory_supersede\`（换新决定同时留住旧卡做对照）、\`memory_forget\`（删掉事件卡并把关联便签一起清干净）、\`memory_archive_now\`（收起过期或做完的近况）。
 
 ---
 
@@ -153,18 +153,17 @@ export const TEMPLATE_VAULT_README = `# 我的跨端记忆柜（Memory Cabinet�
 # 1. 健康检查（查字数有没有超、有没有失效引用、久未处理的候选和过期近况）
 node ~/.memory-cabinet/runtime/cli.mjs audit
 
-# 2. 按关键词查旧事（加 --deep 可翻查 archive/ 里的 .md/.txt/.jsonl）
-node ~/.memory-cabinet/runtime/cli.mjs brief "关键词" --deep
+# 2. 按关键词查旧事，再按行号看对话前后文
+node ~/.memory-cabinet/runtime/cli.mjs brief "关键词" [--deep]
+node ~/.memory-cabinet/runtime/cli.mjs read-chat archive/conversations/.../xxx.jsonl --line 10
 
 # 3. 启动纯只读本地网页面板（仅限本机打开，后台拒绝一切修改请求）
-node ~/.memory-cabinet/runtime/cli.mjs --help
 node ~/.memory-cabinet/runtime/ui-server.mjs
 
-# 4. 切换写入权限档位
-node ~/.memory-cabinet/runtime/cli.mjs set-autonomy conservative
+# 4. 切换写入权限档位（conservative / semi-auto / auto）
+node ~/.memory-cabinet/runtime/cli.mjs set-autonomy semi-auto
 
-# 5. 从旧版 DSH memory/ 无损搬家，或同步本机 Antigravity/Codex 完整问答
-node ~/.memory-cabinet/runtime/cli.mjs migrate --from "/path/to/old-dsh-workspace"
+# 5. 全量或增量同步本机 Antigravity/Codex 完整问答原文
 node ~/.memory-cabinet/runtime/cli.mjs sync-chats --json
 \`\`\`
 
@@ -173,7 +172,7 @@ node ~/.memory-cabinet/runtime/cli.mjs sync-chats --json
 ## 五、只读安全与隐私边界
 
 1. **面板只能看、改不坏**：网页版面板、Antigravity 右侧面板与 Codex 左侧栏面板**全部只读**，没法从界面上改数据；所有写入都得走工具或编辑器，且写入前会先加防冲突锁（\`.cabinet.lock\`）、先写临时文件再整体替换，多个 AI 同时保存也不会把文件写坏。
-2. **私密档案默认跳过**：\`archive/\` 下的 \`PRIVATE.md\` 与 \`MEDS.md\` 默认不会被常规搜索或 \`deep\` 翻查搜出来，只有主对话确实聊到相关话题、显式开启 \`includePrivate: true\` 时才会读取。
-3. **可见范围隔离**：QQ / 微信 / 子代理等外部通道请只传入 \`scopes: ["all", "critical"]\`，自动屏蔽标有 \`main\` 的私人便签。
+2. **私密档案默认跳过**：\`archive/\` 下的 \`PRIVATE.md\` 等敏感档案默认不会被常规搜索或 \`deep\` 翻查搜出来，只有主对话确实聊到相关话题、显式开启 \`includePrivate: true\` 时才会读取。
+3. **可见范围隔离**：外部通道或子代理请只传入 \`scopes: ["all", "critical"]\`，自动屏蔽标有 \`main\` 的私人便签。
 4. **严禁传上公开仓库**：这个文件夹里放着你的个人记忆，自带 \`.gitignore\` 屏蔽；公开开源项目只放引擎代码和虚构示例。
 `;

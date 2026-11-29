@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -48,9 +49,11 @@ async function main() {
     process.cwd();
 
   const vaultRoot = core.resolveVaultRoot({ cwd: projectDir });
+  const isDefaultGlobalVault =
+    path.resolve(vaultRoot) === path.resolve(path.join(os.homedir(), '.memory-cabinet'));
   try {
     const dataDir = core.resolveDataDir(vaultRoot);
-    if (fs.existsSync(path.join(dataDir, 'HOT.md'))) {
+    if (isDefaultGlobalVault && fs.existsSync(path.join(dataDir, 'HOT.md'))) {
       core.syncAllCodexSessions({ vaultRoot, maxFiles: 3 });
     }
   } catch {

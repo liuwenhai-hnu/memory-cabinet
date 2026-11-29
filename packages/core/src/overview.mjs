@@ -8,6 +8,7 @@ import { resolveDataDir, resolveHandoffPath, resolveLogFile, sanitizeDisplayPath
 
 const ARCHIVE_LABELS = {
   '(root)': '专题归档文档',
+  conversations: '跨端对话原文',
   'chat-history': '历史聊天记录',
   'chatgpt-export': 'ChatGPT 导出原文',
   'dsh-legacy': '旧 DSH 原件与索引',

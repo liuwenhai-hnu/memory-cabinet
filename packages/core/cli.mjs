@@ -13,6 +13,7 @@ import {
   parseEvents,
   promoteCandidate,
   proposeCandidate,
+  readConversationLines,
   readSafe,
   rejectCandidate,
   resolveDataDir,
@@ -28,8 +29,9 @@ const HELP = `记忆柜 CLI (memory-cabinet)
 用法：
   memory-cabinet init [--root <dir>] [--force]
   memory-cabinet boot [--root <dir>] [--project <dir>] [--scopes all,main,critical] [--client <name>] [--no-log]
-  memory-cabinet brief <关键词...> [--brief] [--deep] [--include-superseded] [--limit 5] [--root <dir>]
+  memory-cabinet brief <关键词...> [--brief] [--deep] [--include-superseded] [--scopes all,main,critical] [--limit 5] [--root <dir>]
   memory-cabinet read-card <E-YYYY-MM-DD-NN> [--root <dir>]
+  memory-cabinet read-chat <archive/conversations/...jsonl> [--line 1] [--radius 4] [--json] [--root <dir>]
   memory-cabinet audit [--root <dir>] [--limit 3000] [--stale-days 7] [--json]
   memory-cabinet propose --obs "..." [--source "..."] [--layer EVENTS|HOT|NOW] [--advice "..."] [--client "..."] [--root <dir>]
   memory-cabinet promote --id <C-...> [--title "..."] [--fact "..."] [--layer EVENTS|HOT|NOW] [--hot-id U-01] [--scope all|main|critical] [--hot-summary "..."] [--review-by YYYY-MM-DD] [--confirm] [--root <dir>]
@@ -117,11 +119,13 @@ async function main() {
     if (!positional.length) exitUsage('请提供至少一个搜索关键词');
     const limit = opts.limit ? Number.parseInt(opts.limit, 10) : 5;
     if (!Number.isFinite(limit) || limit <= 0) exitUsage('--limit 需要正整数');
+    const scopes = opts.scopes ? opts.scopes.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
     const hits = searchVault(vaultRoot, {
       keywords: positional,
       limit,
       deep: flags.has('deep'),
       includeSuperseded: flags.has('include-superseded'),
+      scopes,
     });
     if (flags.has('json')) {
       console.log(JSON.stringify(hits, null, 2));
@@ -154,6 +158,19 @@ async function main() {
     }
     if (flags.has('json')) console.log(JSON.stringify(card, null, 2));
     else console.log(`## ${card.id}｜${card.title}\n${card.fullBody}`);
+    return;
+  }
+
+  if (cmd === 'read-chat') {
+    const file = positional[0] || opts.file;
+    if (!file) exitUsage('请提供对话文件路径，例如 archive/conversations/antigravity/2026-11/xxx.jsonl');
+    const res = readConversationLines(vaultRoot, {
+      file,
+      line: opts.line,
+      radius: opts.radius,
+    });
+    if (flags.has('json')) console.log(JSON.stringify(res, null, 2));
+    else console.log(res.text);
     return;
   }
 

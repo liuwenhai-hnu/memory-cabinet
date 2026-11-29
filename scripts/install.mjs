@@ -162,7 +162,7 @@ export function upsertCodexConfigToml(tomlPath, { mcpRuntimePath = '$HOME/.memor
   for (const line of lines) {
     const sec = parseTomlHeader(line);
     if (sec !== null) {
-      if (sec === 'mcp_servers.memory_cabinet' || sec.startsWith('mcp_servers.memory_cabinet.')) {
+      if (sec === 'mcp_servers.memory_cabinet') {
         if (!inTargetSection && !replaced) {
           out.push(...block.split('\n'));
           replaced = true;
@@ -211,7 +211,7 @@ function parseCliArgs(argv) {
   const opts = {};
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
-    if (a === '--init-vault' || a === '--install-runtime' || a === '--help') {
+    if (a === '--init-vault' || a === '--install-runtime' || a === '--auto' || a === '--help') {
       flags.add(a.slice(2));
     } else if (a.startsWith('--target=')) {
       opts.target = a.slice('--target='.length);
@@ -228,22 +228,33 @@ function parseCliArgs(argv) {
   return { flags, opts };
 }
 
+function detectInstalledClients(homeDir = os.homedir()) {
+  const detected = [];
+  if (fs.existsSync(path.join(homeDir, '.gemini'))) detected.push('antigravity');
+  if (fs.existsSync(path.join(homeDir, '.codex'))) detected.push('codex');
+  return detected;
+}
+
 async function main() {
   const { flags, opts } = parseCliArgs(process.argv.slice(2));
-  if (flags.has('help') || (!flags.has('init-vault') && !flags.has('install-runtime') && !opts.target)) {
-    console.log(`用法：node scripts/install.mjs [--init-vault] [--install-runtime] [--target antigravity,codex] [--root <vaultDir>]`);
+  if (flags.has('help') || (!flags.has('auto') && !flags.has('init-vault') && !flags.has('install-runtime') && !opts.target)) {
+    console.log(`用法：node scripts/install.mjs --auto | [--init-vault] [--install-runtime] [--target antigravity,codex] [--root <vaultDir>]`);
     process.exit(0);
   }
 
   const vaultRoot = resolveVaultRoot({ root: opts.root });
   const runtimeDir = path.join(vaultRoot, 'runtime');
-  const targets = (opts.target || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const targets = opts.target
+    ? opts.target.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+    : flags.has('auto')
+      ? detectInstalledClients()
+      : [];
   const report = {};
 
-  if (flags.has('init-vault')) {
+  if (flags.has('auto') || flags.has('init-vault')) {
     report.vault = initVault(vaultRoot, { force: false });
   }
-  if (flags.has('install-runtime') || (targets.includes('codex') && !fs.existsSync(path.join(runtimeDir, 'mcp-server.mjs')))) {
+  if (flags.has('auto') || flags.has('install-runtime') || (targets.includes('codex') && !fs.existsSync(path.join(runtimeDir, 'mcp-server.mjs')))) {
     report.runtime = installRuntimeBundle(runtimeDir);
   }
 

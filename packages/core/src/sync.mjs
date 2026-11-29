@@ -54,7 +54,6 @@ const CODEX_SKIP_PREFIXES = [
   '<turn_aborted>',
   '<app-context>',
   '<skill>',
-  'The following is the Codex agent history',
 ];
 
 function cleanCodexText(raw) {
@@ -68,19 +67,14 @@ function cleanCodexText(raw) {
   for (const prefix of CODEX_SKIP_PREFIXES) {
     if (s.startsWith(prefix)) return '';
   }
-  if (s.includes('>>> APPROVAL REQUEST START') && s.includes('>>> TRANSCRIPT')) {
-    return '';
-  }
   return s;
 }
 
 function inferLocalMonth(tsStr) {
   const d = tsStr ? new Date(tsStr) : new Date();
   const valid = Number.isNaN(d.getTime()) ? new Date() : d;
-  return {
-    ymd: formatDateYMD(valid),
-    ym: formatDateYMD(valid).slice(0, 7),
-  };
+  const ymd = formatDateYMD(valid);
+  return { ymd, ym: ymd.slice(0, 7) };
 }
 
 function pickAntigravitySourcePath(inputPath) {
@@ -110,15 +104,34 @@ function inferAntigravityConversationId(filePath, explicitId) {
   return safeSegment(path.basename(path.dirname(path.resolve(filePath))));
 }
 
-function inferCodexSessionId(filePath, firstLines = []) {
-  for (const obj of firstLines) {
-    if (obj?.type === 'session_meta' && typeof obj.payload?.id === 'string' && obj.payload.id.trim()) {
-      return obj.payload.id.trim();
-    }
-  }
+function inferCodexSessionIdFromName(filePath) {
   const base = path.basename(filePath, '.jsonl');
   const uuidMatch = base.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
-  return uuidMatch ? uuidMatch[1] : base;
+  return uuidMatch ? uuidMatch[1] : '';
+}
+
+function inferCodexSessionId(filePath) {
+  const fromName = inferCodexSessionIdFromName(filePath);
+  if (fromName) return fromName;
+  try {
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const buf = Buffer.allocUnsafe(8192);
+      const n = fs.readSync(fd, buf, 0, 8192, 0);
+      const headLine = buf.subarray(0, n).toString('utf8').split('\n')[0];
+      if (headLine.trim()) {
+        const obj = JSON.parse(headLine);
+        if (obj?.type === 'session_meta' && typeof obj.payload?.id === 'string' && obj.payload.id.trim()) {
+          return obj.payload.id.trim();
+        }
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    /* fallback to file stem */
+  }
+  return path.basename(filePath, '.jsonl');
 }
 
 function loadCodexThreadTitles(codexDir) {
@@ -249,17 +262,17 @@ function parseAntigravityLines(chunkText, conversationId) {
     }
   }
 
-  return { records, userAdded, assistantAdded, firstUserTitle, firstTs, lastTs };
+  return { records, userAdded, assistantAdded, firstUserTitle, firstTs, lastTs, isSubagentOrReview: false };
 }
 
-function parseCodexLines(chunkText, sessionId, titleHint) {
+function parseCodexLines(chunkText, sessionId, titleHint, prevUsers = 0) {
   const records = [];
   let userAdded = 0;
   let assistantAdded = 0;
   let firstUserTitle = '';
   let firstTs = '';
   let lastTs = '';
-  let isSubagentOrReview = titleHint === 'Guardian review';
+  let isSubagentOrReview = prevUsers === 0 && titleHint === 'Guardian review';
 
   for (const line of chunkText.split('\n')) {
     if (!line.trim()) continue;
@@ -276,7 +289,7 @@ function parseCodexLines(chunkText, sessionId, titleHint) {
     }
     if (obj.type === 'session_meta') {
       const pl = obj.payload || {};
-      if (pl.parent_thread_id) {
+      if (prevUsers === 0 && pl.parent_thread_id) {
         isSubagentOrReview = true;
       }
       continue;
@@ -288,13 +301,26 @@ function parseCodexLines(chunkText, sessionId, titleHint) {
 
     const pieces = [];
     if (typeof pl.content === 'string') {
+      if (
+        prevUsers === 0 &&
+        userAdded === 0 &&
+        pl.role === 'user' &&
+        pl.content.trimStart().startsWith('The following is the Codex agent history')
+      ) {
+        isSubagentOrReview = true;
+      }
       const cleaned = pl.role === 'user' ? cleanCodexText(pl.content) : pl.content.trim();
       if (cleaned) pieces.push(cleaned);
     } else if (Array.isArray(pl.content)) {
       for (const item of pl.content) {
         const rawText = typeof item?.text === 'string' ? item.text : '';
         if (!rawText) continue;
-        if (pl.role === 'user' && rawText.includes('The following is the Codex agent history')) {
+        if (
+          prevUsers === 0 &&
+          userAdded === 0 &&
+          pl.role === 'user' &&
+          rawText.trimStart().startsWith('The following is the Codex agent history')
+        ) {
           isSubagentOrReview = true;
         }
         const cleaned = pl.role === 'user' ? cleanCodexText(rawText) : rawText.trim();
@@ -374,7 +400,42 @@ function isEntryStatUnchanged(prev, sourcePath) {
   }
 }
 
-function syncItemsWithLock(vaultRoot, candidates, { forceReset = false } = {}) {
+function recordSignature(rec) {
+  return `${rec.ts || ''}|${rec.role || ''}|${rec.step ?? ''}|${String(rec.text || '').slice(0, 80)}`;
+}
+
+function filterTailDuplicates(absOut, records) {
+  if (!records.length || !fs.existsSync(absOut)) return records;
+  let tailRaw = '';
+  try {
+    const stat = fs.statSync(absOut);
+    const readLen = Math.min(stat.size, 32768);
+    if (readLen <= 0) return records;
+    const fd = fs.openSync(absOut, 'r');
+    try {
+      const buf = Buffer.allocUnsafe(readLen);
+      const n = fs.readSync(fd, buf, 0, readLen, stat.size - readLen);
+      tailRaw = buf.subarray(0, n).toString('utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return records;
+  }
+  const seen = new Set();
+  const lines = tailRaw.split('\n').slice(-25);
+  for (const ln of lines) {
+    if (!ln.trim()) continue;
+    try {
+      seen.add(recordSignature(JSON.parse(ln)));
+    } catch {
+      /* ignore partial head line of tail window */
+    }
+  }
+  return records.filter((r) => !seen.has(recordSignature(r)));
+}
+
+function syncItemsWithLock(vaultRoot, candidates, { forceReset = false, lockTimeoutMs = 5000 } = {}) {
   const dataDir = resolveDataDir(vaultRoot);
   const stateFile = resolveLogFile(vaultRoot, 'chat-sync-state.json');
   const recentFile = resolveLogFile(vaultRoot, 'recent-chats.json');
@@ -388,36 +449,78 @@ function syncItemsWithLock(vaultRoot, candidates, { forceReset = false } = {}) {
     return { updated: 0, skipped: candidates.length, messagesAdded: 0, touchedPaths: [] };
   }
 
-  return withVaultLock(dataDir, () => {
-    const state = loadSyncState(stateFile);
-    let updated = 0;
-    let skipped = candidates.length - pending.length;
-    let messagesAdded = 0;
-    const touchedPaths = [];
+  return withVaultLock(
+    dataDir,
+    () => {
+      const state = loadSyncState(stateFile);
+      let updated = 0;
+      let skipped = candidates.length - pending.length;
+      let messagesAdded = 0;
+      const touchedPaths = [];
 
-    for (const item of pending) {
-      const prev = state.entries[item.stateKey];
-      const sourceKey = sanitizeDisplayPath(item.sourcePath);
-      const sourceChanged = Boolean(prev && prev.sourceKey && prev.sourceKey !== sourceKey);
-      const prevOffset = forceReset || sourceChanged ? 0 : prev?.byteOffset || 0;
+      for (const item of pending) {
+        const prev = state.entries[item.stateKey];
+        const sourceKey = sanitizeDisplayPath(item.sourcePath);
+        const sourceChanged = Boolean(prev && prev.sourceKey && prev.sourceKey !== sourceKey);
+        const prevOffset = forceReset || sourceChanged ? 0 : prev?.byteOffset || 0;
 
-      const slice = readNewByteSlice(item.sourcePath, prevOffset);
-      if (!slice.exists || !slice.changed) {
-        skipped += 1;
-        continue;
-      }
+        const slice = readNewByteSlice(item.sourcePath, prevOffset);
+        if (!slice.exists || !slice.changed) {
+          skipped += 1;
+          continue;
+        }
 
-      const reset = forceReset || sourceChanged || slice.reset || !prev;
-      const parsed =
-        item.client === 'antigravity'
-          ? parseAntigravityLines(slice.text, item.conversationId)
-          : parseCodexLines(slice.text, item.conversationId, item.titleHint);
+        const reset = forceReset || sourceChanged || slice.reset || !prev;
+        const prevUsers = reset ? 0 : prev?.userCount || 0;
+        const parsed =
+          item.client === 'antigravity'
+            ? parseAntigravityLines(slice.text, item.conversationId)
+            : parseCodexLines(slice.text, item.conversationId, item.titleHint, prevUsers);
 
-      const prevUsers = reset ? 0 : prev?.userCount || 0;
-      const totalUsers = prevUsers + parsed.userAdded;
-      const totalAssistant = (reset ? 0 : prev?.assistantCount || 0) + parsed.assistantAdded;
+        const totalUsers = prevUsers + parsed.userAdded;
+        const totalAssistant = (reset ? 0 : prev?.assistantCount || 0) + parsed.assistantAdded;
 
-      if (parsed.isSubagentOrReview || totalUsers === 0) {
+        if ((parsed.isSubagentOrReview && prevUsers === 0) || totalUsers === 0) {
+          state.entries[item.stateKey] = {
+            client: item.client,
+            conversationId: item.conversationId,
+            sourceKey,
+            byteOffset: slice.nextOffset,
+            size: slice.size,
+            mtimeMs: slice.mtimeMs,
+            userCount: 0,
+            assistantCount: totalAssistant,
+            skippedSubagent: true,
+          };
+          atomicWriteFile(stateFile, JSON.stringify(state, null, 2) + '\n');
+          updated += 1;
+          continue;
+        }
+
+        const existingRel = !reset ? prev?.relPath : '';
+        const month = existingRel
+          ? existingRel.split('/')[3] || inferLocalMonth(parsed.firstTs || parsed.lastTs).ym
+          : inferLocalMonth(parsed.firstTs || parsed.lastTs).ym;
+        const relPath =
+          existingRel || `archive/conversations/${item.client}/${month}/${safeSegment(item.conversationId)}.jsonl`;
+        const absOut = path.join(dataDir, relPath);
+
+        const recordsToWrite = reset ? parsed.records : filterTailDuplicates(absOut, parsed.records);
+        const outText = recordsToWrite.length ? recordsToWrite.map((r) => JSON.stringify(r)).join('\n') + '\n' : '';
+        if (reset) {
+          atomicWriteFile(absOut, outText);
+        } else if (outText) {
+          fs.mkdirSync(path.dirname(absOut), { recursive: true });
+          fs.appendFileSync(absOut, outText, 'utf8');
+        }
+
+        const title =
+          (item.titleHint && item.titleHint !== 'Guardian review' && cleanTitleText(item.titleHint)) ||
+          (!reset && prev?.title) ||
+          parsed.firstUserTitle ||
+          '（无标题对话）';
+
+        const lastTs = parsed.lastTs || (!reset && prev?.lastTs) || new Date().toISOString();
         state.entries[item.stateKey] = {
           client: item.client,
           conversationId: item.conversationId,
@@ -425,73 +528,29 @@ function syncItemsWithLock(vaultRoot, candidates, { forceReset = false } = {}) {
           byteOffset: slice.nextOffset,
           size: slice.size,
           mtimeMs: slice.mtimeMs,
-          userCount: 0,
+          userCount: totalUsers,
           assistantCount: totalAssistant,
-          skippedSubagent: true,
+          lastTs,
+          date: inferLocalMonth(lastTs).ymd,
+          title,
+          relPath,
+          skippedSubagent: false,
         };
-        if (prev?.relPath) {
-          const oldOut = path.join(dataDir, prev.relPath);
-          if (fs.existsSync(oldOut)) {
-            try {
-              fs.unlinkSync(oldOut);
-            } catch {
-              /* ignore */
-            }
-          }
-        }
+        // Persist offset state immediately after each file so interrupted batches cannot double-append
+        atomicWriteFile(stateFile, JSON.stringify(state, null, 2) + '\n');
+        messagesAdded += recordsToWrite.length;
+        if (recordsToWrite.length > 0 || reset) touchedPaths.push(relPath);
         updated += 1;
-        continue;
       }
 
-      const existingRel = !reset ? prev?.relPath : '';
-      const month = existingRel
-        ? existingRel.split('/')[3] || inferLocalMonth(parsed.firstTs || parsed.lastTs).ym
-        : inferLocalMonth(parsed.firstTs || parsed.lastTs).ym;
-      const relPath = existingRel || `archive/conversations/${item.client}/${month}/${safeSegment(item.conversationId)}.jsonl`;
-      const absOut = path.join(dataDir, relPath);
-
-      const outText = parsed.records.length ? parsed.records.map((r) => JSON.stringify(r)).join('\n') + '\n' : '';
-      if (reset) {
-        atomicWriteFile(absOut, outText);
-      } else if (outText) {
-        fs.mkdirSync(path.dirname(absOut), { recursive: true });
-        fs.appendFileSync(absOut, outText, 'utf8');
+      if (updated > 0) {
+        atomicWriteFile(recentFile, JSON.stringify(buildRecentChatsIndex(state), null, 2) + '\n');
       }
 
-      const title =
-        (item.titleHint && item.titleHint !== 'Guardian review' && cleanTitleText(item.titleHint)) ||
-        (!reset && prev?.title) ||
-        parsed.firstUserTitle ||
-        '（无标题对话）';
-
-      const lastTs = parsed.lastTs || (!reset && prev?.lastTs) || new Date().toISOString();
-      state.entries[item.stateKey] = {
-        client: item.client,
-        conversationId: item.conversationId,
-        sourceKey,
-        byteOffset: slice.nextOffset,
-        size: slice.size,
-        mtimeMs: slice.mtimeMs,
-        userCount: totalUsers,
-        assistantCount: totalAssistant,
-        lastTs,
-        date: inferLocalMonth(lastTs).ymd,
-        title,
-        relPath,
-        skippedSubagent: false,
-      };
-      messagesAdded += parsed.records.length;
-      if (parsed.records.length > 0 || reset) touchedPaths.push(relPath);
-      updated += 1;
-    }
-
-    if (updated > 0) {
-      atomicWriteFile(stateFile, JSON.stringify(state, null, 2) + '\n');
-      atomicWriteFile(recentFile, JSON.stringify(buildRecentChatsIndex(state), null, 2) + '\n');
-    }
-
-    return { updated, skipped, messagesAdded, touchedPaths };
-  });
+      return { updated, skipped, messagesAdded, touchedPaths };
+    },
+    { timeoutMs: lockTimeoutMs }
+  );
 }
 
 function collectFilesRecursive(dir, predicate) {
@@ -506,6 +565,30 @@ function collectFilesRecursive(dir, predicate) {
   };
   walk(dir);
   return out;
+}
+
+function buildCodexCandidates({ codexDir = path.join(os.homedir(), '.codex'), maxFiles = 0 } = {}) {
+  const sessionsDir = path.join(codexDir, 'sessions');
+  if (!fs.existsSync(sessionsDir)) return [];
+  const titles = loadCodexThreadTitles(codexDir);
+  let files = collectFilesRecursive(sessionsDir, (_, name) => name.endsWith('.jsonl'));
+  if (maxFiles > 0 && files.length > maxFiles) {
+    files = files
+      .map((f) => ({ f, mtimeMs: fs.statSync(f).mtimeMs }))
+      .sort((a, b) => b.mtimeMs - a.mtimeMs)
+      .slice(0, maxFiles)
+      .map((x) => x.f);
+  }
+  return files.map((filePath) => {
+    const sid = inferCodexSessionId(filePath);
+    return {
+      stateKey: `codex:${sid}`,
+      client: 'codex',
+      conversationId: sid,
+      sourcePath: filePath,
+      titleHint: titles.get(sid) || '',
+    };
+  });
 }
 
 /**
@@ -531,6 +614,39 @@ export function syncAntigravityTranscript({ vaultRoot, transcriptPath, conversat
 }
 
 /**
+ * Single-lock batch sync for Antigravity Stop hooks (optionally also checking latest Codex sessions).
+ */
+export function syncTurnBatch({
+  vaultRoot,
+  transcriptPath,
+  conversationId,
+  codexDir = path.join(os.homedir(), '.codex'),
+  codexMaxFiles = 3,
+  syncCodex = false,
+} = {}) {
+  const candidates = [];
+  if (transcriptPath && typeof transcriptPath === 'string') {
+    const actualPath = pickAntigravitySourcePath(transcriptPath);
+    if (fs.existsSync(actualPath)) {
+      const cid = inferAntigravityConversationId(actualPath, conversationId);
+      candidates.push({
+        stateKey: `antigravity:${cid}`,
+        client: 'antigravity',
+        conversationId: cid,
+        sourcePath: actualPath,
+      });
+    }
+  }
+  if (syncCodex) {
+    candidates.push(...buildCodexCandidates({ codexDir, maxFiles: codexMaxFiles }));
+  }
+  if (!candidates.length) {
+    return { updated: 0, skipped: 0, messagesAdded: 0, touchedPaths: [] };
+  }
+  return syncItemsWithLock(vaultRoot, candidates, { lockTimeoutMs: 2500 });
+}
+
+/**
  * Incrementally sync all Antigravity transcripts under ~/.gemini/antigravity/brain/.
  */
 export function syncAllAntigravityTranscripts({
@@ -544,11 +660,14 @@ export function syncAllAntigravityTranscripts({
   const candidates = [];
   for (const entry of fs.readdirSync(brainDir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const logsDir = path.join(brainDir, entry.name, '.system_generated', 'logs');
-    const fullPath = path.join(logsDir, 'transcript_full.jsonl');
-    const compactPath = path.join(logsDir, 'transcript.jsonl');
-    const chosen = fs.existsSync(fullPath) ? fullPath : fs.existsSync(compactPath) ? compactPath : '';
-    if (!chosen) continue;
+    const compactPath = path.join(brainDir, entry.name, '.system_generated', 'logs', 'transcript.jsonl');
+    const fullPath = path.join(brainDir, entry.name, '.system_generated', 'logs', 'transcript_full.jsonl');
+    const chosen = fs.existsSync(compactPath)
+      ? pickAntigravitySourcePath(compactPath)
+      : fs.existsSync(fullPath)
+        ? fullPath
+        : '';
+    if (!chosen || !fs.existsSync(chosen)) continue;
     const cid = safeSegment(entry.name);
     candidates.push({
       stateKey: `antigravity:${cid}`,
@@ -569,43 +688,10 @@ export function syncAllCodexSessions({
   maxFiles = 0,
   forceReset = false,
 } = {}) {
-  const sessionsDir = path.join(codexDir, 'sessions');
-  if (!fs.existsSync(sessionsDir)) {
+  const candidates = buildCodexCandidates({ codexDir, maxFiles });
+  if (!candidates.length) {
     return { updated: 0, skipped: 0, messagesAdded: 0, touchedPaths: [] };
   }
-  const titles = loadCodexThreadTitles(codexDir);
-  let files = collectFilesRecursive(sessionsDir, (_, name) => name.endsWith('.jsonl'));
-  if (maxFiles > 0 && files.length > maxFiles) {
-    files = files
-      .map((f) => ({ f, mtimeMs: fs.statSync(f).mtimeMs }))
-      .sort((a, b) => b.mtimeMs - a.mtimeMs)
-      .slice(0, maxFiles)
-      .map((x) => x.f);
-  }
-  const candidates = files.map((filePath) => {
-    let firstObj = [];
-    try {
-      const fd = fs.openSync(filePath, 'r');
-      try {
-        const buf = Buffer.allocUnsafe(4096);
-        const n = fs.readSync(fd, buf, 0, 4096, 0);
-        const headLine = buf.subarray(0, n).toString('utf8').split('\n')[0];
-        if (headLine.trim()) firstObj = [JSON.parse(headLine)];
-      } finally {
-        fs.closeSync(fd);
-      }
-    } catch {
-      firstObj = [];
-    }
-    const sid = inferCodexSessionId(filePath, firstObj);
-    return {
-      stateKey: `codex:${sid}`,
-      client: 'codex',
-      conversationId: sid,
-      sourcePath: filePath,
-      titleHint: titles.get(sid) || '',
-    };
-  });
   return syncItemsWithLock(vaultRoot, candidates, { forceReset });
 }
 

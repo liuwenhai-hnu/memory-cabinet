@@ -12,7 +12,7 @@
       {
         "type": "command",
         "command": "/bin/sh ./hooks/stop-sync.sh",
-        "timeout": 5
+        "timeout": 10
       }
     ]
   }
