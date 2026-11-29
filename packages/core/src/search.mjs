@@ -65,6 +65,11 @@ const SKIP_JSONL_RE = /(?:^|\/)(?:logs\/|tombstones\.jsonl$|reminders-log\.jsonl
 
 function extractJsonlText(obj) {
   if (!obj || typeof obj !== 'object') return '';
+  if (typeof obj.client === 'string' && typeof obj.role === 'string' && typeof obj.text === 'string') {
+    const datePrefix = typeof obj.ts === 'string' && obj.ts.trim() ? `${obj.ts.slice(0, 16).replace('T', ' ')} ` : '';
+    const roleLabel = obj.role === 'user' ? '你' : 'AI';
+    return `${datePrefix}[${obj.client}/${roleLabel}] ${obj.text.trim()}`;
+  }
   const pieces = [];
   for (const key of ['title', 'summary', 'text', 'content', 'message', 'body', 'snippet', 'topic', 'ts', 'timestamp', 'date']) {
     const val = obj[key];
@@ -73,13 +78,61 @@ function extractJsonlText(obj) {
   return pieces.join(' · ');
 }
 
+function scanJsonlFile({ full, relName, rawTerms, bigrams, hits }) {
+  const stat = fs.statSync(full);
+  if (stat.size > 40 * 1024 * 1024) return;
+  const raw = readSafe(full);
+  if (!raw) return;
+  const lines = raw.split('\n');
+  const fileHits = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const lineStr = lines[i];
+    if (!lineStr.trim()) continue;
+    const low = lineStr.toLowerCase();
+    // Fast prefilter before JSON.parse: require at least one raw term match
+    if (!rawTerms.some((t) => low.includes(t))) continue;
+    let textForScore = lineStr;
+    try {
+      const parsed = JSON.parse(lineStr);
+      const extracted = extractJsonlText(parsed);
+      if (extracted) textForScore = extracted;
+    } catch {
+      /* fallback to raw line */
+    }
+    const s = scoreText(textForScore, rawTerms, bigrams, 0.9);
+    if (s.score > 0) {
+      fileHits.push({
+        kind: 'archive-jsonl',
+        id: `${relName}:${i + 1}`,
+        title: `${relName}（第 ${i + 1} 行）`,
+        file: sanitizeDisplayPath(full),
+        absFile: full,
+        line: i + 1,
+        score: s.score + (s.matchedTerms > 1 ? 6 : 0),
+        status: 'archive',
+        refs: [],
+        snippet: textForScore.slice(0, 160),
+      });
+    }
+  }
+  fileHits.sort((a, b) => b.score - a.score || b.line - a.line);
+  hits.push(...fileHits.slice(0, 3));
+}
+
 /**
- * Search across HOT.md, NOW.md, EVENTS.md, CANDIDATES.md (and archive/ .md/.txt/.jsonl if deep=true)
- * returning card-level scored hits with case-insensitive CJK+English matching.
+ * Search across HOT.md, NOW.md, EVENTS.md, CANDIDATES.md (and archive/ .md/.txt/.jsonl if deep=true).
+ * When deep=false and core layers find nothing, auto-searches archive/conversations/ unless disabled.
  */
 export function searchVault(
   vaultRoot,
-  { keywords = [], limit = 5, deep = false, includeSuperseded = false, includePrivate = false } = {}
+  {
+    keywords = [],
+    limit = 5,
+    deep = false,
+    includeSuperseded = false,
+    includePrivate = false,
+    includeConversations = 'auto',
+  } = {}
 ) {
   const kwList = Array.isArray(keywords)
     ? keywords.map((k) => String(k).trim()).filter(Boolean)
@@ -230,48 +283,34 @@ export function searchVault(
             });
           }
         } else if (/\.jsonl$/i.test(entry.name) && !SKIP_JSONL_RE.test(relName)) {
-          const stat = fs.statSync(full);
-          if (stat.size > 40 * 1024 * 1024) continue;
-          const raw = readSafe(full);
-          if (!raw) continue;
-          const lines = raw.split('\n');
-          const fileHits = [];
-          for (let i = 0; i < lines.length; i += 1) {
-            const lineStr = lines[i];
-            if (!lineStr.trim()) continue;
-            const low = lineStr.toLowerCase();
-            // Fast prefilter before JSON.parse: require at least one raw term match
-            if (!rawTerms.some((t) => low.includes(t))) continue;
-            let textForScore = lineStr;
-            try {
-              const parsed = JSON.parse(lineStr);
-              const extracted = extractJsonlText(parsed);
-              if (extracted) textForScore = extracted;
-            } catch {
-              /* fallback to raw line */
-            }
-            const s = scoreText(textForScore, rawTerms, bigrams, 0.9);
-            if (s.score > 0) {
-              fileHits.push({
-                kind: 'archive-jsonl',
-                id: `${relName}:${i + 1}`,
-                title: `${relName}（第 ${i + 1} 行）`,
-                file: sanitizeDisplayPath(full),
-                absFile: full,
-                line: i + 1,
-                score: s.score + (s.matchedTerms > 1 ? 6 : 0),
-                status: 'archive',
-                refs: [],
-                snippet: textForScore.slice(0, 160),
-              });
-            }
-          }
-          fileHits.sort((a, b) => b.score - a.score || b.line - a.line);
-          hits.push(...fileHits.slice(0, 3));
+          scanJsonlFile({ full, relName, rawTerms, bigrams, hits });
         }
       }
     };
     walk(dataDir);
+  } else if (
+    !deep &&
+    (includeConversations === true || (includeConversations === 'auto' && hits.length === 0))
+  ) {
+    const convDir = path.join(dataDir, 'archive', 'conversations');
+    if (fs.existsSync(convDir)) {
+      const walkConv = (dir) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (entry.name.startsWith('.')) continue;
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            walkConv(full);
+            continue;
+          }
+          const relName = path.relative(dataDir, full).replaceAll('\\', '/');
+          if (!includePrivate && PRIVATE_ARCHIVE_RE.test(relName)) continue;
+          if (/\.jsonl$/i.test(entry.name) && !SKIP_JSONL_RE.test(relName)) {
+            scanJsonlFile({ full, relName, rawTerms, bigrams, hits });
+          }
+        }
+      };
+      walkConv(convDir);
+    }
   }
 
   hits.sort((a, b) => b.score - a.score || b.id.localeCompare(a.id));

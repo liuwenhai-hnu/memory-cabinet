@@ -20,6 +20,7 @@ import {
   searchVault,
   setAutonomyTier,
   supersedeCard,
+  syncAllChats,
 } from './src/index.mjs';
 
 const HELP = `记忆柜 CLI (memory-cabinet)
@@ -39,6 +40,7 @@ const HELP = `记忆柜 CLI (memory-cabinet)
   memory-cabinet archive-now --id <N-...> [--promote] [--note "..."] [--root <dir>]
   memory-cabinet set-autonomy <conservative|semi-auto|auto> [--root <dir>]
   memory-cabinet migrate --from <旧DSH工作区或memory目录> [--force] [--root <dir>]
+  memory-cabinet sync-chats [--brain-dir <dir>] [--codex-dir <dir>] [--reset] [--json] [--root <dir>]
   memory-cabinet overview [--root <dir>] [--project <dir>] [--q <query>]
 `;
 
@@ -60,7 +62,7 @@ function parseArgs(argv) {
     }
     const key = a.slice(2);
     const next = argv[i + 1];
-    if (['brief', 'deep', 'include-superseded', 'force', 'confirm', 'explicit', 'promote', 'json', 'no-log', 'help'].includes(key)) {
+    if (['brief', 'deep', 'include-superseded', 'force', 'confirm', 'explicit', 'promote', 'json', 'no-log', 'reset', 'help'].includes(key)) {
       flags.add(key);
       continue;
     }
@@ -286,6 +288,17 @@ async function main() {
     const res = migrateFromDsh(vaultRoot, {
       fromDir: opts.from || positional[0],
       force: flags.has('force'),
+    });
+    console.log(JSON.stringify(res, null, 2));
+    return;
+  }
+
+  if (cmd === 'sync-chats') {
+    const res = syncAllChats({
+      vaultRoot,
+      brainDir: opts['brain-dir'],
+      codexDir: opts['codex-dir'],
+      forceReset: flags.has('reset'),
     });
     console.log(JSON.stringify(res, null, 2));
     return;

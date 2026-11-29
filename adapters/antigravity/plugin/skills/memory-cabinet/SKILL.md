@@ -12,7 +12,7 @@ description: 当用户要求接续旧任务、记住偏好与决定、纠正或�
 - **架构与用法说明**：当用户询问「记忆柜是什么 / 怎么运作 / 有哪些层与工具」时，优先读取 `~/.memory-cabinet/README.md` 获取完整系统说明。
 
 ## 核心纪律
-1. **默认保守写入**：没有用户明确说「记住这个」前，只把潜在长期事实写进 `CANDIDATES.md`（调 `memory_propose`），不擅改 `HOT.md` 或 `EVENTS.md`。
+1. **主动提炼与保守写入**：对话中出现新决定、重要进展、明确偏好或近期状态时主动提炼写进 `CANDIDATES.md`（调 `memory_propose`），完整问答原文会由 `Stop` 钩子自动保留在 `archive/conversations/`；没有用户明确同意或开启相应权限前，不擅改 `HOT.md` 或 `EVENTS.md`。
 2. **明确要求或点头后再晋升**：`memory_promote`、`memory_forget`、`memory_supersede` 必须真实拿到用户确认后再传 `confirmedByUser: true`。
-3. **只查真正需要的一层**：先用 `memory_brief` 定位卡号和摘要，相关才用 `memory_read_card` 读全文；子代理默认只注入 `["all", "critical"]` 范围的便签。
+3. **只查真正需要的一层**：先用 `memory_brief` 定位卡号和摘要（卡片无命中时会自动检索已同步的跨端对话原文），相关才用 `memory_read_card` 读全文；子代理默认只注入 `["all", "critical"]` 范围的便签。
 4. **删卡即真忘**：用户要求忘掉某件事时调 `memory_forget`，它会自动联动清理 `HOT.md` / `NOW.md` 里对应的便签引用。

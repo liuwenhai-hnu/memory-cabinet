@@ -7,4 +7,5 @@ export * from './overview.mjs';
 export * from './parser.mjs';
 export * from './paths.mjs';
 export * from './search.mjs';
+export * from './sync.mjs';
 export * from './templates.mjs';

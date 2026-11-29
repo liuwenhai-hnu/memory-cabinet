@@ -24,6 +24,8 @@ import {
   searchVault,
   setAutonomyTier,
   supersedeCard,
+  syncAllChats,
+  syncAntigravityTranscript,
   withVaultLock,
 } from '../packages/core/src/index.mjs';
 import { upsertCodexConfigToml } from '../scripts/install.mjs';
@@ -764,6 +766,176 @@ console.log('Memory Cabinet · Core Tests');
   fs.appendFileSync(path.join(root, 'HOT.md'), '\n### U-77｜critical｜badscope\n坏双标签测试\n', 'utf8');
   assert.equal(auditVault(root).ok, false);
   ok('第二轮对抗回归全通过：.jsonl 深搜与真实行号、私密归档隔离、归档统计、多词检索、CLI main 保真、防注入与双范围校验');
+}
+
+// 12. Incremental cross-client chat sync + Stop/boot recent directory + automatic conversation fallback search
+{
+  const root = tmpDir('chat-sync');
+  initVault(root);
+  directRecord(root, {
+    title: '同步测试基础便签',
+    fact: '确保记忆柜非空以便验证注入目录与外部范围隔离。',
+    targetLayer: 'HOT',
+    hotId: 'U-01',
+    scope: 'all',
+    hotSummary: '喜欢先给结论的大白话。',
+    explicitUserRequest: true,
+  });
+
+  const brainDir = tmpDir('fake-brain');
+  const agyConvDir = path.join(brainDir, 'conv-1111aaaa', '.system_generated', 'logs');
+  fs.mkdirSync(agyConvDir, { recursive: true });
+  const agyFullPath = path.join(agyConvDir, 'transcript_full.jsonl');
+  const agyCompactPath = path.join(agyConvDir, 'transcript.jsonl');
+  fs.writeFileSync(agyCompactPath, '{"step_index":0}\n', 'utf8');
+  const longTail = '长文保留验证锚点7788'.repeat(500);
+  fs.writeFileSync(
+    agyFullPath,
+    [
+      JSON.stringify({
+        step_index: 0,
+        created_at: '2026-11-28T08:10:00Z',
+        type: 'USER_INPUT',
+        source: 'USER_EXPLICIT',
+        content: '<USER_REQUEST>\n我们讨论一下玄武芯片架构选型\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nlocal\n</ADDITIONAL_METADATA>',
+      }),
+      JSON.stringify({
+        step_index: 1,
+        created_at: '2026-11-28T08:11:00Z',
+        type: 'PLANNER_RESPONSE',
+        thinking: 'internal reasoning should never be exported',
+        tool_calls: [{ name: 'run_command' }],
+        content: `玄武方案建议先做流水线切分验证。\n${longTail}`,
+      }),
+    ].join('\n') + '\n',
+    'utf8'
+  );
+
+  // Subagent conversation with 0 user inputs must be skipped cleanly
+  const subLogsDir = path.join(brainDir, 'sub-0000', '.system_generated', 'logs');
+  fs.mkdirSync(subLogsDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(subLogsDir, 'transcript.jsonl'),
+    JSON.stringify({
+      step_index: 0,
+      created_at: '2026-11-28T08:12:00Z',
+      type: 'PLANNER_RESPONSE',
+      content: '纯后台子代理日志不应出现在近期对话目录里',
+    }) + '\n',
+    'utf8'
+  );
+
+  // Synthetic Codex rollout + Guardian review session
+  const codexDir = tmpDir('fake-codex');
+  fs.writeFileSync(
+    path.join(codexDir, 'session_index.jsonl'),
+    [
+      JSON.stringify({ id: 'codex-2222', thread_name: '白虎总线仿真排查', updated_at: '2026-11-29T09:00:00Z' }),
+      JSON.stringify({ id: 'codex-guard', thread_name: 'Guardian review', updated_at: '2026-11-29T09:05:00Z' }),
+    ].join('\n') + '\n',
+    'utf8'
+  );
+  const codexSessDir = path.join(codexDir, 'sessions', '2026', '11', '29');
+  fs.mkdirSync(codexSessDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(codexSessDir, 'rollout-2026-11-29T09-00-00-codex-2222.jsonl'),
+    [
+      JSON.stringify({ timestamp: '2026-11-29T09:00:00Z', type: 'session_meta', payload: { id: 'codex-2222' } }),
+      JSON.stringify({
+        timestamp: '2026-11-29T09:00:01Z',
+        type: 'response_item',
+        payload: {
+          type: 'message',
+          role: 'user',
+          content: [
+            { type: 'input_text', text: '<environment_context>\n<cwd>/tmp/demo</cwd>\n</environment_context>' },
+            { type: 'input_text', text: '帮我查一下白虎总线时序为什么差了一拍' },
+          ],
+        },
+      }),
+      JSON.stringify({
+        timestamp: '2026-11-29T09:00:05Z',
+        type: 'response_item',
+        payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '白虎总线是因为握手信号多打了一拍。' }] },
+      }),
+    ].join('\n') + '\n',
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(codexSessDir, 'rollout-2026-11-29T09-05-00-codex-guard.jsonl'),
+    [
+      JSON.stringify({ timestamp: '2026-11-29T09:05:00Z', type: 'session_meta', payload: { id: 'codex-guard', parent_thread_id: 'codex-2222' } }),
+      JSON.stringify({
+        timestamp: '2026-11-29T09:05:01Z',
+        type: 'response_item',
+        payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'The following is the Codex agent history...' }] },
+      }),
+    ].join('\n') + '\n',
+    'utf8'
+  );
+
+  // 1) Initial full sync
+  const s1 = syncAllChats({ vaultRoot: root, brainDir, codexDir });
+  assert.equal(s1.totalMessagesAdded, 4);
+  const recentRaw = readSafe(path.join(root, 'logs', 'recent-chats.json'));
+  const recentItems = JSON.parse(recentRaw).items;
+  assert.equal(recentItems.length, 2);
+  assert.equal(recentItems[0].conversationId, 'codex-2222');
+  assert.equal(recentItems[1].conversationId, 'conv-1111aaaa');
+  assert.equal(fs.existsSync(path.join(root, recentItems[1].relPath)), true);
+
+  // Ensure thinking / metadata / subagent never leaked AND >7000 char answer is preserved completely
+  const agyOutText = readSafe(path.join(root, recentItems[1].relPath));
+  assert.doesNotMatch(agyOutText, /internal reasoning/);
+  assert.doesNotMatch(agyOutText, /ADDITIONAL_METADATA/);
+  assert.doesNotMatch(agyOutText, /已截断/);
+  assert.equal((agyOutText.match(/长文保留验证锚点7788/g) || []).length, 500);
+  const codexOutText = readSafe(path.join(root, recentItems[0].relPath));
+  assert.doesNotMatch(codexOutText, /environment_context/);
+
+  // 2) Incremental append sync on AGY via transcript.jsonl path (auto-upgrades to transcript_full.jsonl)
+  fs.appendFileSync(
+    agyFullPath,
+    JSON.stringify({
+      step_index: 2,
+      created_at: '2026-11-29T10:00:00Z',
+      type: 'USER_INPUT',
+      source: 'USER_EXPLICIT',
+      content: '<USER_REQUEST>\n那把麒麟时钟树也顺便验证一下\n</USER_REQUEST>',
+    }) + '\n',
+    'utf8'
+  );
+  const s2 = syncAntigravityTranscript({ vaultRoot: root, transcriptPath: agyCompactPath });
+  assert.equal(s2.messagesAdded, 1);
+  // Repeating unchanged sync writes nothing
+  const s3 = syncAntigravityTranscript({ vaultRoot: root, transcriptPath: agyCompactPath });
+  assert.equal(s3.updated, 0);
+
+  // 3) Default boot stays clean; optional includeRecentChats works in main scope and is excluded in external scope
+  const cleanBoot = buildInjectPayload({ vaultRoot: root, scopes: ['all', 'main', 'critical'], log: false });
+  assert.doesNotMatch(cleanBoot.body, /【记忆柜·近期跨端对话】/);
+  const mainInj = buildInjectPayload({
+    vaultRoot: root,
+    scopes: ['all', 'main', 'critical'],
+    log: false,
+    includeRecentChats: true,
+  });
+  assert.match(mainInj.body, /【记忆柜·近期跨端对话】/);
+  assert.match(mainInj.body, /白虎总线仿真排查/);
+  const extInj = buildInjectPayload({
+    vaultRoot: root,
+    scopes: ['all', 'critical'],
+    log: false,
+    includeRecentChats: true,
+  });
+  assert.doesNotMatch(extInj.body, /【记忆柜·近期跨端对话】/);
+
+  // 4) searchVault without --deep auto-falls back to archive/conversations/ when core cards have 0 hits
+  const autoHits = searchVault(root, { keywords: ['麒麟时钟树'], deep: false });
+  assert.equal(autoHits.length, 1);
+  assert.equal(autoHits[0].kind, 'archive-jsonl');
+  assert.match(autoHits[0].snippet, /antigravity\/你/);
+  ok('跨端完整问答同步、无截断保留、桌面清爽开局（含外端隔离）及无命中自动回搜全通过');
 }
 
 console.log(`\nCore: ${passed} passed`);

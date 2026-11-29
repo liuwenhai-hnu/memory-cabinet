@@ -48,6 +48,15 @@ async function main() {
     process.cwd();
 
   const vaultRoot = core.resolveVaultRoot({ cwd: projectDir });
+  try {
+    const dataDir = core.resolveDataDir(vaultRoot);
+    if (fs.existsSync(path.join(dataDir, 'HOT.md'))) {
+      core.syncAllCodexSessions({ vaultRoot, maxFiles: 3 });
+    }
+  } catch {
+    /* keep session start non-blocking */
+  }
+
   const injected = core.buildInjectPayload({
     vaultRoot,
     projectDir,

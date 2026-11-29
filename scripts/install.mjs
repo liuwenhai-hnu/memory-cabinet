@@ -52,9 +52,14 @@ export function installRuntimeBundle(targetDir) {
     path.join(REPO_ROOT, 'adapters/antigravity/plugin/hooks/session-start.mjs'),
     path.join(targetDir, 'session-start.mjs')
   );
+  fs.copyFileSync(
+    path.join(REPO_ROOT, 'adapters/antigravity/plugin/hooks/stop-sync.mjs'),
+    path.join(targetDir, 'stop-sync.mjs')
+  );
   fs.chmodSync(path.join(targetDir, 'cli.mjs'), 0o755);
   fs.chmodSync(path.join(targetDir, 'mcp-server.mjs'), 0o755);
   fs.chmodSync(path.join(targetDir, 'ui-server.mjs'), 0o755);
+  fs.chmodSync(path.join(targetDir, 'stop-sync.mjs'), 0o755);
   return sanitizeDisplayPath(targetDir);
 }
 

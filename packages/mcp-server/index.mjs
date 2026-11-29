@@ -65,7 +65,8 @@ const TOOLS = [
   },
   {
     name: 'memory_brief',
-    description: '按关键词在记忆柜中检索相关卡片（大小写不敏感，支持中英文），只返回卡号、标题与命中摘要。',
+    description:
+      '按关键词在记忆柜中检索相关卡片（大小写不敏感，支持中英文），只返回卡号、标题与命中摘要；若核心卡片无命中，会自动检索已同步的跨端对话记录（archive/conversations/）。',
     inputSchema: {
       type: 'object',
       required: ['keywords'],

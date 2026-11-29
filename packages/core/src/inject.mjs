@@ -5,10 +5,11 @@ import { loadVaultConfig } from './config.mjs';
 import { appendRotatingJsonl, clipCodepoints, readSafe } from './fs-utils.mjs';
 import { filterHotByScope, parseHandoff, parseNow } from './parser.mjs';
 import { resolveDataDir, resolveHandoffPath, resolveLogFile } from './paths.mjs';
+import { readRecentChats } from './sync.mjs';
 
 /**
  * Build scope-filtered context injection payload for SessionStart / systemPrompt / MCP boot.
- * Returns { body, hasContent, hotChars, nowChars, handoffChars, alerts }.
+ * Returns { body, hasContent, hotChars, nowChars, handoffChars, recentChatsCount, alerts }.
  * Writes ZERO logs when no real non-placeholder content exists.
  */
 export function buildInjectPayload({
@@ -23,6 +24,9 @@ export function buildInjectPayload({
   client = 'unknown',
   nowDate = new Date(),
   includeAuditReminder = true,
+  includeRecentChats = false,
+  maxRecentChats = 5,
+  maxRecentChatsChars = 480,
 } = {}) {
   const cfg = loadVaultConfig(vaultRoot);
   const hotLimit = Number.isFinite(maxHotChars) && maxHotChars > 0 ? maxHotChars : cfg.maxHotChars;
@@ -70,8 +74,23 @@ export function buildInjectPayload({
       hotChars: 0,
       nowChars: 0,
       handoffChars: 0,
+      recentChatsCount: 0,
       alerts,
     };
+  }
+
+  let recentChatsCount = 0;
+  if (includeRecentChats && Array.isArray(scopes) && scopes.includes('main') && maxRecentChats > 0) {
+    const recent = readRecentChats(vaultRoot, { limit: maxRecentChats });
+    if (recent.length > 0) {
+      recentChatsCount = recent.length;
+      const lines = recent.map((r) => `- ${r.date || '近期'} [${r.client}] ${r.title}`);
+      const recentBlock = clipCodepoints(
+        `（以下为近期在其他端聊过的主题目录，用户提到相关近事时可直接调用 memory_brief 查找详情，无需等用户提醒）\n${lines.join('\n')}`,
+        maxRecentChatsChars
+      );
+      parts.push(`【记忆柜·近期跨端对话】\n${recentBlock}`);
+    }
   }
 
   if (alerts.length > 0) {
@@ -100,6 +119,7 @@ export function buildInjectPayload({
     hotChars: hot.length,
     nowChars: now.length,
     handoffChars: hand.length,
+    recentChatsCount,
     alerts,
   };
 }
