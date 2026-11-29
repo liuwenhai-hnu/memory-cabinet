@@ -194,7 +194,7 @@ Key traits:
 ### 第 0 步：零风险试玩（使用全合成演示库）
 
 ```bash
-git clone <your-repo-url> memory-cabinet
+git clone https://github.com/liuwenhai-hnu/memory-cabinet.git
 cd memory-cabinet
 
 # 1. 运行全部 5 组自动化测试（无需 npm install）
