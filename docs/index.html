@@ -24,19 +24,19 @@
     --mc-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
   }
   html[data-mc-theme="dark"], :root[data-mc-theme="dark"] {
-    --mc-bg: #0c0e13;
-    --mc-surface: #141821;
-    --mc-surface-2: #10141c;
-    --mc-fg: #eef2f9;
-    --mc-muted: #c2cce0;
-    --mc-line: #38455d;
-    --mc-accent: #7ab4ff;
-    --mc-accent-soft: rgba(122, 180, 255, 0.14);
-    --mc-warm: #fbbf24;
-    --mc-warm-soft: rgba(251, 191, 36, 0.14);
-    --mc-ok: #3ddc84;
-    --mc-ok-soft: rgba(61, 220, 132, 0.14);
-    --mc-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+    --mc-bg: #09090b;
+    --mc-surface: #121216;
+    --mc-surface-2: #18181d;
+    --mc-fg: #f4f4f6;
+    --mc-muted: #a1a1aa;
+    --mc-line: rgba(255, 255, 255, 0.09);
+    --mc-accent: #7aa7ff;
+    --mc-accent-soft: rgba(122, 167, 255, 0.12);
+    --mc-warm: #f5b942;
+    --mc-warm-soft: rgba(245, 185, 66, 0.10);
+    --mc-ok: #34d399;
+    --mc-ok-soft: rgba(52, 211, 153, 0.10);
+    --mc-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 44px rgba(0, 0, 0, 0.55);
   }
   * { box-sizing: border-box; }
   html {
@@ -192,7 +192,7 @@
   .hero h1 {
     margin: 12px 0 10px;
     font-size: clamp(28px, 3.6vw, 42px);
-    line-height: 1.2;
+    line-height: 1.24;
     letter-spacing: -0.025em;
   }
   .hero-sub {
@@ -234,7 +234,7 @@
     font-size: 12px;
   }
 
-  /* 4 场景互动小剧场（仅 2 层结构） */
+  /* 4 场景互动小剧场（滑动高亮 + 横移滚动内容，仅 2 层结构） */
   .stage-card {
     margin-top: 20px;
     background: var(--mc-surface);
@@ -244,6 +244,7 @@
     overflow: hidden;
   }
   .stage-tabs {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     border-bottom: 1px solid var(--mc-line);
@@ -252,32 +253,57 @@
   @media (max-width: 720px) {
     .stage-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  .stage-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--mc-surface);
+    border-bottom: 2.5px solid var(--mc-accent);
+    transition:
+      transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+      width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+      height 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
   .stage-tab {
-    background: none;
+    position: relative;
+    z-index: 1;
+    background: transparent;
     border: none;
-    border-bottom: 2px solid transparent;
     padding: 10px 12px;
     text-align: left;
     cursor: pointer;
     color: var(--mc-muted);
     font-size: 13px;
     font-weight: 550;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: color 0.22s ease;
   }
   .stage-tab:hover { color: var(--mc-fg); }
-  .stage-tab.active {
-    background: var(--mc-surface);
-    color: var(--mc-fg);
-    border-bottom-color: var(--mc-accent);
+  .stage-tab.active { color: var(--mc-fg); font-weight: 620; }
+  .stage-viewport {
+    overflow: hidden;
+    width: 100%;
   }
-  .stage-body {
+  .stage-track {
+    display: flex;
+    width: 100%;
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .stage-slide {
+    flex: 0 0 100%;
+    width: 100%;
     padding: 18px 20px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
   }
   @media (max-width: 760px) {
-    .stage-body { grid-template-columns: 1fr; }
+    .stage-slide { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stage-indicator, .stage-track { transition: none; }
   }
   .stage-pane {
     background: var(--mc-surface-2);
@@ -319,7 +345,16 @@
   }
   .sec-head p { margin: 0; color: var(--mc-muted); font-size: 14.5px; }
 
-  /* 第 2 屏：在线试玩只读面板（复用 packages/ui 基因，嵌套 <= 3 层） */
+  /* 第 2 屏：在线试玩只读面板（左主体 + 右侧实时小字解析，嵌套 <= 3 层） */
+  .demo-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 290px;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .demo-layout { grid-template-columns: 1fr; }
+  }
   .demo-window {
     background: var(--mc-surface);
     border: 1px solid var(--mc-line);
@@ -327,6 +362,65 @@
     box-shadow: var(--mc-shadow);
     padding: 18px 20px;
   }
+  .demo-aside {
+    position: sticky;
+    top: 76px;
+    border-left: 2px solid var(--mc-line);
+    padding: 4px 0 6px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  @media (max-width: 900px) {
+    .demo-aside {
+      position: static;
+      border-left: none;
+      border-top: 2px solid var(--mc-line);
+      padding: 16px 0 0;
+    }
+  }
+  .aside-eyebrow {
+    font-family: var(--mc-mono);
+    font-size: 11.5px;
+    font-weight: 650;
+    color: var(--mc-accent);
+    letter-spacing: 0.02em;
+  }
+  .aside-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--mc-fg);
+    line-height: 1.45;
+  }
+  .aside-desc {
+    margin: 0;
+    font-size: 13px;
+    color: var(--mc-muted);
+    line-height: 1.65;
+  }
+  .aside-callout {
+    padding: 10px 12px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    background: var(--mc-surface-2);
+    color: var(--mc-fg);
+    border: 1px solid var(--mc-line);
+  }
+  .aside-callout.warm {
+    background: var(--mc-warm-soft);
+    color: var(--mc-warm);
+    border-color: color-mix(in srgb, var(--mc-warm) 40%, var(--mc-line));
+  }
+  .aside-tips {
+    margin: 2px 0 0;
+    padding-left: 16px;
+    font-size: 12px;
+    color: var(--mc-muted);
+    line-height: 1.65;
+  }
+  .aside-tips li { margin-bottom: 4px; }
   .demo-topbar {
     display: flex;
     align-items: center;
@@ -572,6 +666,89 @@
     background: var(--mc-surface-2);
     border: 1px solid var(--mc-line);
   }
+
+  /* 曜石黑高级深色细节：磨砂顶栏、顶部极微氛围光、1px 微高光与细腻通透描边 */
+  html[data-mc-theme="dark"] .nav {
+    background: rgba(9, 9, 11, 0.78);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+  html[data-mc-theme="dark"] .hero {
+    background:
+      radial-gradient(ellipse 72% 46% at 50% -12%, rgba(122, 167, 255, 0.11), transparent 72%),
+      var(--mc-bg);
+  }
+  html[data-mc-theme="dark"] .stage-tabs,
+  html[data-mc-theme="dark"] .code-box,
+  html[data-mc-theme="dark"] .seg-group {
+    background: #0d0d11;
+  }
+  html[data-mc-theme="dark"] .stage-indicator {
+    background: #17171d;
+    box-shadow: 0 2px 12px -2px rgba(122, 167, 255, 0.42);
+  }
+  html[data-mc-theme="dark"] .seg-btn.active {
+    background: #1d1d24;
+  }
+  html[data-mc-theme="dark"] .btn {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.11);
+  }
+  html[data-mc-theme="dark"] .btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+  html[data-mc-theme="dark"] .btn-primary {
+    background: #f4f4f6;
+    color: #09090b;
+    border-color: #f4f4f6;
+  }
+  html[data-mc-theme="dark"] .btn-primary:hover {
+    background: #ffffff;
+    border-color: #ffffff;
+    opacity: 1;
+  }
+  html[data-mc-theme="dark"] .btn-accent {
+    background: rgba(122, 167, 255, 0.12);
+    border-color: rgba(122, 167, 255, 0.30);
+    color: #93b8ff;
+  }
+  html[data-mc-theme="dark"] .btn-accent:hover {
+    background: rgba(122, 167, 255, 0.19);
+    border-color: rgba(122, 167, 255, 0.45);
+  }
+  html[data-mc-theme="dark"] .pill,
+  html[data-mc-theme="dark"] .client-chip {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.09);
+  }
+  html[data-mc-theme="dark"] .pill.ok {
+    background: rgba(52, 211, 153, 0.10);
+    border-color: rgba(52, 211, 153, 0.28);
+  }
+  html[data-mc-theme="dark"] .pill.warm,
+  html[data-mc-theme="dark"] .aside-callout.warm {
+    background: rgba(245, 185, 66, 0.10);
+    border-color: rgba(245, 185, 66, 0.30);
+  }
+  html[data-mc-theme="dark"] .tier-card,
+  html[data-mc-theme="dark"] .setup-card,
+  html[data-mc-theme="dark"] .faq-item,
+  html[data-mc-theme="dark"] .table-wrap,
+  html[data-mc-theme="dark"] .demo-window,
+  html[data-mc-theme="dark"] .stage-card {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 14px 36px rgba(0, 0, 0, 0.42);
+  }
+  html[data-mc-theme="dark"] .tier-card.highlight {
+    border-color: rgba(122, 167, 255, 0.38);
+  }
+  html[data-mc-theme="dark"] .search-input {
+    background: #0d0d11;
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  html[data-mc-theme="dark"] code {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.10);
+  }
 </style>
 <script>
 try { if (localStorage.getItem('mc-site-theme') === 'dark') document.documentElement.setAttribute('data-mc-theme', 'dark'); } catch {}
@@ -610,7 +787,7 @@ try { if (localStorage.getItem('mc-site-theme') === 'dark') document.documentEle
     <div class="container">
       <div class="hero-head">
         <span class="eyebrow">免费开源 · MIT · 仅需 Node.js 18+（零第三方依赖）</span>
-        <h1>大模型随便换，记住你的大脑留在自己手里。</h1>
+        <h1>大模型随便换，<br />记住你的大脑留在自己手里。</h1>
         <p class="hero-sub">
           别再每换一个 AI 就从头自我介绍一遍。把个人偏好、重要决定和完整问答原文放在你电脑的同一个本地 Markdown 文件夹里，让多个 AI 共同读写。
         </p>
@@ -633,12 +810,15 @@ try { if (localStorage.getItem('mc-site-theme') === 'dark') document.documentEle
 
       <div class="stage-card" id="stageShowcase">
         <div class="stage-tabs" role="tablist" aria-label="真实使用场景切换">
+          <span class="stage-indicator" id="stageIndicator" aria-hidden="true"></span>
           <button type="button" class="stage-tab active" role="tab" aria-selected="true" data-stage="0">01 跨 AI 接力</button>
           <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="1">02 草稿先审</button>
           <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="2">03 改主意 · 忘掉不删原话</button>
           <button type="button" class="stage-tab" role="tab" aria-selected="false" data-stage="3">04 零额度翻旧对话</button>
         </div>
-        <div class="stage-body" id="stageBody"></div>
+        <div class="stage-viewport">
+          <div class="stage-track" id="stageTrack"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -649,53 +829,57 @@ try { if (localStorage.getItem('mc-site-theme') === 'dark') document.documentEle
       <div class="sec-head">
         <div class="sec-eyebrow">LIVE SANDBOX PREVIEW</div>
         <h2>在线试玩：纯只读记忆柜面板（虚构角色「阿岚」）</h2>
-        <p>无需安装任何软件，直接点点看真实面板里的五层记忆怎么配合、隐私范围怎么隔离、以及事件卡怎么按词秒搜。</p>
+        <p>无需安装任何软件，直接切换标签点一点：左边看纯净面板，右边实时解读每一层在干嘛。</p>
       </div>
 
-      <div class="demo-window">
-        <div class="demo-topbar">
-          <h3 class="demo-title">记忆柜 · 只读面板</h3>
-          <span class="pill ok">只读（改不坏数据）</span>
-          <span class="pill">权限：1 档（保守试用）</span>
-          <span class="pill">目录：~/.memory-cabinet/</span>
-        </div>
-        <div class="demo-meta">
-          <span>状态：巡检全部通过</span>
-          <span>5 层分离：桌面便签 · 短期近况 · 事件卡 · 草稿箱 · 历史原话</span>
+      <div class="demo-layout">
+        <div class="demo-window">
+          <div class="demo-topbar">
+            <h3 class="demo-title">记忆柜 · 只读面板</h3>
+            <span class="pill ok">只读（改不坏数据）</span>
+            <span class="pill">权限：1 档（保守试用）</span>
+            <span class="pill">目录：~/.memory-cabinet/</span>
+          </div>
+          <div class="demo-meta">
+            <span>状态：巡检全部通过</span>
+            <span>5 层分离：桌面便签 · 短期近况 · 事件卡 · 草稿箱 · 历史原话</span>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi">
+              <div class="kpi-label">长期便签</div>
+              <div class="kpi-val" id="kpiHotVal">3</div>
+              <div class="kpi-sub" id="kpiHotSub">HOT.md（~125/3000 字）</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">短期近况</div>
+              <div class="kpi-val">1</div>
+              <div class="kpi-sub">NOW.md（均未过期）</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">正式事件卡</div>
+              <div class="kpi-val">2</div>
+              <div class="kpi-sub">EVENTS.md</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">待裁决草稿</div>
+              <div class="kpi-val">1</div>
+              <div class="kpi-sub">CANDIDATES.md</div>
+            </div>
+          </div>
+
+          <div class="demo-tabs" role="tablist" aria-label="记忆柜层级">
+            <button type="button" class="demo-tab active" role="tab" aria-selected="true" data-demo-tab="hot">便签 (HOT)</button>
+            <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="now">近况 (NOW)</button>
+            <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="events">事件卡 (EVENTS)</button>
+            <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="candidates">草稿箱 (CANDIDATES)</button>
+            <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="archive">历史原话 (archive/)</button>
+          </div>
+
+          <div id="demoContent"></div>
         </div>
 
-        <div class="kpis">
-          <div class="kpi">
-            <div class="kpi-label">长期便签</div>
-            <div class="kpi-val" id="kpiHotVal">3</div>
-            <div class="kpi-sub" id="kpiHotSub">HOT.md（~125/3000 字）</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-label">短期近况</div>
-            <div class="kpi-val">1</div>
-            <div class="kpi-sub">NOW.md（均未过期）</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-label">正式事件卡</div>
-            <div class="kpi-val">2</div>
-            <div class="kpi-sub">EVENTS.md</div>
-          </div>
-          <div class="kpi">
-            <div class="kpi-label">待裁决草稿</div>
-            <div class="kpi-val">1</div>
-            <div class="kpi-sub">CANDIDATES.md</div>
-          </div>
-        </div>
-
-        <div class="demo-tabs" role="tablist" aria-label="记忆柜层级">
-          <button type="button" class="demo-tab active" role="tab" aria-selected="true" data-demo-tab="hot">便签 (HOT)</button>
-          <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="now">近况 (NOW)</button>
-          <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="events">事件卡 (EVENTS)</button>
-          <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="candidates">草稿箱 (CANDIDATES)</button>
-          <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="archive">历史原话 (archive/)</button>
-        </div>
-
-        <div id="demoContent"></div>
+        <aside class="demo-aside" id="demoAside" aria-live="polite"></aside>
       </div>
     </div>
   </section>
@@ -986,44 +1170,79 @@ npm run setup</pre>
     },
   ];
 
-  const stageBody = document.getElementById('stageBody');
+  const stageTrack = document.getElementById('stageTrack');
+  const stageIndicator = document.getElementById('stageIndicator');
   const stageTabs = Array.from(document.querySelectorAll('[data-stage]'));
+  let currentStageIdx = 0;
 
-  function renderStage(idx) {
-    const s = STAGES[idx] || STAGES[0];
-    stageBody.replaceChildren();
-    const pairs = [
-      { label: s.leftLabel, title: s.leftTitle, desc: s.leftDesc },
-      { label: s.rightLabel, title: s.rightTitle, desc: s.rightDesc },
-    ];
-    for (const item of pairs) {
-      const pane = document.createElement('div');
-      pane.className = 'stage-pane';
-      const lbl = document.createElement('div');
-      lbl.className = 'stage-pane-label';
-      lbl.textContent = item.label;
-      const ttl = document.createElement('div');
-      ttl.className = 'stage-pane-title';
-      ttl.textContent = item.title;
-      const dsc = document.createElement('p');
-      dsc.className = 'stage-pane-desc';
-      dsc.textContent = item.desc;
-      pane.append(lbl, ttl, dsc);
-      stageBody.appendChild(pane);
+  function buildStageSlides() {
+    stageTrack.replaceChildren();
+    for (const s of STAGES) {
+      const slide = document.createElement('div');
+      slide.className = 'stage-slide';
+      const pairs = [
+        { label: s.leftLabel, title: s.leftTitle, desc: s.leftDesc },
+        { label: s.rightLabel, title: s.rightTitle, desc: s.rightDesc },
+      ];
+      for (const item of pairs) {
+        const pane = document.createElement('div');
+        pane.className = 'stage-pane';
+        const lbl = document.createElement('div');
+        lbl.className = 'stage-pane-label';
+        lbl.textContent = item.label;
+        const ttl = document.createElement('div');
+        ttl.className = 'stage-pane-title';
+        ttl.textContent = item.title;
+        const dsc = document.createElement('p');
+        dsc.className = 'stage-pane-desc';
+        dsc.textContent = item.desc;
+        pane.append(lbl, ttl, dsc);
+        slide.appendChild(pane);
+      }
+      stageTrack.appendChild(slide);
     }
   }
+
+  function positionStageIndicator(idx, immediate = false) {
+    const activeTab = stageTabs[idx];
+    if (!activeTab || !stageIndicator) return;
+    if (immediate) stageIndicator.style.transition = 'none';
+    stageIndicator.style.width = activeTab.offsetWidth + 'px';
+    stageIndicator.style.height = activeTab.offsetHeight + 'px';
+    stageIndicator.style.transform =
+      'translate3d(' + activeTab.offsetLeft + 'px, ' + activeTab.offsetTop + 'px, 0)';
+    if (immediate) {
+      void stageIndicator.offsetWidth;
+      stageIndicator.style.transition = '';
+    }
+  }
+
+  function setStage(idx, immediate = false) {
+    currentStageIdx = Math.max(0, Math.min(STAGES.length - 1, idx));
+    stageTabs.forEach((b, i) => {
+      const active = i === currentStageIdx;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    if (immediate) stageTrack.style.transition = 'none';
+    stageTrack.style.transform = 'translate3d(' + (-currentStageIdx * 100) + '%, 0, 0)';
+    if (immediate) {
+      void stageTrack.offsetWidth;
+      stageTrack.style.transition = '';
+    }
+    positionStageIndicator(currentStageIdx, immediate);
+  }
+
+  buildStageSlides();
   stageTabs.forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.getAttribute('data-stage'));
-      stageTabs.forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
-      renderStage(idx);
+      setStage(idx, false);
     });
   });
-  renderStage(0);
+  setStage(0, true);
+  requestAnimationFrame(() => positionStageIndicator(currentStageIdx, true));
+  window.addEventListener('resize', () => positionStageIndicator(currentStageIdx, true));
 
   // 4. 第 2 屏：虚构「阿岚」在线试玩纯只读面板
   const DEMO_DATA = {
@@ -1114,6 +1333,7 @@ npm run setup</pre>
   let eventQuery = '';
 
   const demoContent = document.getElementById('demoContent');
+  const demoAside = document.getElementById('demoAside');
   const demoTabs = Array.from(document.querySelectorAll('[data-demo-tab]'));
   const kpiHotVal = document.getElementById('kpiHotVal');
   const kpiHotSub = document.getElementById('kpiHotSub');
@@ -1123,6 +1343,108 @@ npm run setup</pre>
     span.className = 'pill' + (cls ? ' ' + cls : '');
     span.textContent = text;
     return span;
+  }
+
+  function buildAsideData(matchedCount) {
+    if (activeDemoTab === 'hot') {
+      if (hotScopeView === 'external') {
+        return {
+          eyebrow: '当前视角 · 外部通道隔离',
+          title: '公私分明：私人便签已自动屏蔽',
+          desc: '当把能力接给外部聊天机器人或子代理时，系统只放行 all 与 critical 范围的条目。',
+          callout: '隐私隔离生效：已自动隐藏 1 条标了 main 的私人便签（M-01）及其关联事件卡，外部机器人与子代理完全看不见。',
+          warm: true,
+          tips: ['点回左侧「本人主对话」立刻恢复 M-01', '从源头上防止私人背景外泄给外部工具'],
+        };
+      }
+      return {
+        eyebrow: '当前所在层 · HOT.md（便签）',
+        title: '每次开新对话带给 AI 的核心便利贴',
+        desc: '只放最精简的长期偏好和底线（上限 3000 字），换任何 AI 工具开局都不会再重复自我介绍。',
+        callout: '试着点左边切换成「外部机器人（仅公开 2 条）」，看私人便签怎么一秒隐身。',
+        warm: false,
+        tips: ['标 all 的便签所有 AI 通用', '标 main 的便签只有你本人主对话能看见', '删掉关联事件卡时，对应便签会同步清干净'],
+      };
+    }
+    if (activeDemoTab === 'now') {
+      return {
+        eyebrow: '当前所在层 · NOW.md（近况）',
+        title: '带保质期的短期动态便签',
+        desc: '专门记录这两周备考、项目冲刺或临时出差这类过阵子就会失效的阶段重心。',
+        callout: '到期自动下架：每条近况都带复核日期，一旦过期系统会自动停止把它发给新对话，避免半年后 AI 还在问旧事。',
+        warm: true,
+        tips: ['过期条目会提示你收起或续期', '有价值的结果可顺手转存成正式事件卡'],
+      };
+    }
+    if (activeDemoTab === 'events') {
+      const q = eventQuery.trim();
+      let callout = '试试在左上方搜索框输入「复盘」，或者故意搜个不存在的词（如「显卡」）看自动回搜提示。';
+      let warm = false;
+      if (q && matchedCount === 0) {
+        callout = '事件卡无命中，真实使用会自动往下翻：此时系统会去翻找 archive/conversations/ 里存好的历史聊天原文，并按行取出前后几轮。';
+        warm = true;
+      } else if (q && matchedCount > 0) {
+        callout = '当前筛选命中 ' + matchedCount + ' 张事件卡。需要翻前因后果时，AI 会再按卡号读取整张卡片内容。';
+      }
+      return {
+        eyebrow: '当前所在层 · EVENTS.md（事件卡）',
+        title: '重要决定与来龙去脉的总账本',
+        desc: '平时不塞进新对话里占额度，只有遇到相关话题时才按关键词秒搜出来对照。',
+        callout,
+        warm,
+        tips: ['换想法（supersede）会留着旧卡做历史对照', '说忘掉（forget）会把事件卡和关联便签一起清干净'],
+      };
+    }
+    if (activeDemoTab === 'candidates') {
+      return {
+        eyebrow: '当前所在层 · CANDIDATES.md（草稿箱）',
+        title: 'AI 的待确认观察草稿区',
+        desc: '默认第 1 档下，AI 平时观察到的新偏好只能先放进这里排队，不会偷偷污染你的正式记忆。',
+        callout: '防刷屏提醒：放满 7 天没处理的草稿会提醒你决定；你驳回过的提议也会留底，防止不同 AI 反复再提。',
+        warm: true,
+        tips: ['你点头确认即转正进正式事件卡', '用顺手了也可以切到 2 档半自动或 3 档全自动'],
+      };
+    }
+    return {
+      eyebrow: '当前所在层 · archive/（档案库）',
+      title: '完整问答原文，0 额度留在本地',
+      desc: '剔除代码刷屏和内部思考过程，把你的提问与 AI 正式回答按轮稳妥存进硬盘，平时完全不发给模型。',
+      callout: '永不误删原件：就算对 AI 说“忘掉这件事”清掉了事件卡和便签，这里的历史聊天原件也一字不删；平时 0 token 不进对话。',
+      warm: true,
+      tips: ['正式卡片里找不到全词时才自动来这儿翻原话', '支持把外部平台的导出记录也放进来一起搜'],
+    };
+  }
+
+  function renderDemoAside(matchedCount = 0) {
+    if (!demoAside) return;
+    const info = buildAsideData(matchedCount);
+    demoAside.replaceChildren();
+
+    const eye = document.createElement('div');
+    eye.className = 'aside-eyebrow';
+    eye.textContent = info.eyebrow;
+
+    const ttl = document.createElement('h4');
+    ttl.className = 'aside-title';
+    ttl.textContent = info.title;
+
+    const desc = document.createElement('p');
+    desc.className = 'aside-desc';
+    desc.textContent = info.desc;
+
+    const box = document.createElement('div');
+    box.className = 'aside-callout' + (info.warm ? ' warm' : '');
+    box.textContent = info.callout;
+
+    const ul = document.createElement('ul');
+    ul.className = 'aside-tips';
+    for (const tip of info.tips) {
+      const li = document.createElement('li');
+      li.textContent = tip;
+      ul.appendChild(li);
+    }
+
+    demoAside.append(eye, ttl, desc, box, ul);
   }
 
   function renderDemo() {
@@ -1148,11 +1470,7 @@ npm run setup</pre>
       btnExt.addEventListener('click', () => { hotScopeView = 'external'; renderDemo(); });
 
       seg.append(btnMain, btnExt);
-      const hint = document.createElement('span');
-      hint.style.fontSize = '12.5px';
-      hint.style.color = 'var(--mc-muted)';
-      hint.textContent = '点击右侧切换视角，测试公私范围隔离';
-      toolbar.append(seg, hint);
+      toolbar.appendChild(seg);
       demoContent.appendChild(toolbar);
 
       const visibleItems = hotScopeView === 'main'
@@ -1161,13 +1479,6 @@ npm run setup</pre>
 
       kpiHotVal.textContent = String(visibleItems.length);
       kpiHotSub.textContent = hotScopeView === 'main' ? 'HOT.md（全部 3 条）' : '已隐藏 main 私人条目';
-
-      if (hotScopeView === 'external') {
-        const bar = document.createElement('div');
-        bar.className = 'notice-bar';
-        bar.textContent = '隐私隔离生效：已自动隐藏 1 条标了 main 的私人便签（M-01）及其关联事件卡，外部机器人与子代理完全看不见。';
-        demoContent.appendChild(bar);
-      }
 
       const list = document.createElement('div');
       list.className = 'demo-list';
@@ -1189,6 +1500,7 @@ npm run setup</pre>
         list.appendChild(card);
       }
       demoContent.appendChild(list);
+      renderDemoAside();
       return;
     }
 
@@ -1207,13 +1519,11 @@ npm run setup</pre>
         const body = document.createElement('p');
         body.className = 'memo-body';
         body.textContent = item.text;
-        const meta = document.createElement('div');
-        meta.className = 'memo-meta';
-        meta.textContent = '说明：一旦过了复核日期，系统会自动停止把这条近况发给新对话，避免半年后 AI 还在问旧事。';
-        card.append(head, body, meta);
+        card.append(head, body);
         list.appendChild(card);
       }
       demoContent.appendChild(list);
+      renderDemoAside();
       return;
     }
 
@@ -1227,7 +1537,8 @@ npm run setup</pre>
       input.value = eventQuery;
       input.addEventListener('input', (e) => {
         eventQuery = e.target.value;
-        renderEventRows(listWrap);
+        const cnt = renderEventRows(listWrap);
+        renderDemoAside(cnt);
       });
       toolbar.appendChild(input);
       if (eventQuery) {
@@ -1244,7 +1555,8 @@ npm run setup</pre>
       const listWrap = document.createElement('div');
       listWrap.className = 'demo-list';
       demoContent.append(toolbar, listWrap);
-      renderEventRows(listWrap);
+      const cnt = renderEventRows(listWrap);
+      renderDemoAside(cnt);
       return;
     }
 
@@ -1274,14 +1586,11 @@ npm run setup</pre>
         list.appendChild(card);
       }
       demoContent.appendChild(list);
+      renderDemoAside();
       return;
     }
 
     if (activeDemoTab === 'archive') {
-      const bar = document.createElement('div');
-      bar.className = 'notice-bar';
-      bar.textContent = 'archive/conversations/ 里的完整问答原文平时 0 token 不占上下文；就算删掉某张事件卡，这里的聊天原件也绝不删除。';
-      demoContent.appendChild(bar);
       const list = document.createElement('div');
       list.className = 'demo-list';
       for (const item of DEMO_DATA.archive) {
@@ -1300,6 +1609,7 @@ npm run setup</pre>
         list.appendChild(card);
       }
       demoContent.appendChild(list);
+      renderDemoAside();
     }
   }
 
@@ -1314,9 +1624,9 @@ npm run setup</pre>
     if (matched.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
-      empty.textContent = '事件卡里没找到「' + eventQuery.trim() + '」——在真实记忆柜中，这一步会自动接着帮你翻找 archive/conversations/ 的历史聊天原文。';
+      empty.textContent = '事件卡里没有找到「' + eventQuery.trim() + '」。';
       container.appendChild(empty);
-      return;
+      return 0;
     }
     for (const ev of matched) {
       const card = document.createElement('div');
@@ -1339,6 +1649,7 @@ npm run setup</pre>
       card.append(head, body, meta);
       container.appendChild(card);
     }
+    return matched.length;
   }
 
   demoTabs.forEach((btn) => {
