@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>记忆柜 Memory Cabinet — 把个人记忆留在自己手里</title>
-<meta name="description" content="免费开源、零第三方依赖的跨 AI 本地 Markdown 个人记忆柜。让 Antigravity、Codex、Claude Desktop、Cursor 共用同一份本机记忆文件夹，完整问答原文 0 额度本地留档，配纯只读面板。" />
+<meta name="description" content="免费开源、零第三方依赖的跨 AI 本地 Markdown 个人记忆柜。让 Codex、Claude、Cursor、Antigravity 等支持 MCP 的工具共用同一份本机记忆文件夹，历史问答 0 额度本地留档，配纯只读面板。" />
 <style>
   :root {
     --mc-bg: #f8f7f4;
@@ -622,11 +622,12 @@ try { if (localStorage.getItem('mc-site-theme') === 'dark') document.documentEle
         </div>
         <div class="clients-strip">
           <span>支持共用：</span>
-          <span class="client-chip">Antigravity</span>
           <span class="client-chip">OpenAI Codex</span>
+          <span class="client-chip">Claude Code</span>
           <span class="client-chip">Claude Desktop</span>
           <span class="client-chip">Cursor</span>
-          <span class="client-chip">本地命令行 &amp; 浏览器</span>
+          <span class="client-chip">Antigravity</span>
+          <span class="client-chip">任意 MCP / CLI 工具</span>
         </div>
       </div>
 
@@ -736,7 +737,7 @@ try { if (localStorage.getItem('mc-site-theme') === 'dark') document.documentEle
             <tr>
               <td><strong>换 AI 成本</strong></td>
               <td>换一家工具或模型就全部清零</td>
-              <td><strong>Antigravity、Codex、Claude Desktop、Cursor 共用同一份记忆库</strong></td>
+              <td><strong>所有支持 MCP / Skill 的 AI 工具（Codex、Claude、Cursor、Antigravity 等）共用同一份记忆库</strong></td>
             </tr>
             <tr>
               <td><strong>额度消耗</strong></td>
@@ -803,13 +804,13 @@ try { if (localStorage.getItem('mc-site-theme') === 'dark') document.documentEle
         <div class="setup-card">
           <span class="pill">极简命令行</span>
           <h3>方式 B：自己敲 3 行命令</h3>
-          <p>只要电脑有 Node.js 18+，无需 <code>npm install</code>（一键自动配置 Antigravity / Codex 目前支持 <strong>macOS / Linux</strong>，Windows 可直接用 CLI 与 <code>npm run ui</code>）：</p>
+          <p>只要电脑有 Node.js 18+，无需 <code>npm install</code>（一键自动配置 Antigravity / Codex 支持 <strong>macOS / Linux</strong>，Windows 可用 CLI 与 <code>npm run ui</code>；Claude Desktop / Cursor 等客户端按 <code>skill.md</code> 填一段 MCP 配置即可接入）：</p>
           <pre class="code-box" id="cliBox">git clone https://github.com/liuwenhai-hnu/memory-cabinet.git
 cd memory-cabinet
 npm run setup</pre>
           <div class="setup-actions">
             <button type="button" class="btn" id="copyCliBtn">一键复制 3 行命令</button>
-            <span style="font-size:12.5px;color:var(--mc-muted);">装完后重开 Codex（Mac 按 Cmd + Q）或重载 Antigravity 插件即生效</span>
+            <span style="font-size:12.5px;color:var(--mc-muted);">装完后重开客户端（Mac 按 Cmd + Q）或重载插件即生效</span>
           </div>
         </div>
       </div>
@@ -838,8 +839,8 @@ npm run setup</pre>
           <p>不会。每次开新对话只带最精炼的核心便签（默认上限 3000 字符）和未过期近况，实测大约 250–350 tokens；几十 MB 的历史档案与完整对话原文平时 <strong>0 token</strong> 完全不进对话，只在需要时按关键词截取前后几句。</p>
         </details>
         <details class="faq-item">
-          <summary>4. 哪些客户端能自动把每轮问答原封不动存下来？</summary>
-          <p><strong>Antigravity</strong> 插件会在每轮回复结束后自动 0 额度增量保存完整问答正文（当记忆柜放在默认路径 <code>~/.memory-cabinet/</code> 时还会顺手同步本机最近 3 场 Codex 会话）；单独使用 <strong>Codex</strong> 可随时运行 <code>sync-chats</code> 同步；Claude Desktop / Cursor 共用同一套核心 Markdown 记忆和 13 个 MCP 工具。</p>
+          <summary>4. 支持哪些 AI 客户端？每种都能用吗？</summary>
+          <p><strong>所有支持本地 MCP 的 AI 工具都能直接共用同一份记忆库</strong>（包括 OpenAI Codex、Claude Code、Claude Desktop、Cursor、Antigravity 等），共享全部五层 Markdown 记忆、13 个读写工具和本地只读面板；不支持 MCP 的工具也可以通过命令行和 Skill 接入。至于把历史完整问答原封不动存进 <code>archive/</code>：目前已内置 Antigravity（每轮自动保存）与 Codex（支持 <code>sync-chats</code> 增量同步）的自动解析，也支持把 ChatGPT 等平台的导出记录直接放进 <code>archive/</code> 一起搜。</p>
         </details>
         <details class="faq-item">
           <summary>5. 为什么可视化面板故意做成纯只读、不能点按钮直接改数据？</summary>
