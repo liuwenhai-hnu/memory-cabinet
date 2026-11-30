@@ -1,8 +1,8 @@
 # 记忆柜 / Memory Cabinet
 
-简体中文 | [English](./README.en.md) | [零基础 5 分钟上手](./先看这个.md) | [MIT License](./LICENSE) | 仅需 **Node.js 18+**（零第三方依赖）
+简体中文 | [English](./README.en.md) | [零基础 5 分钟上手](./先看这个.md) | [MIT License](./LICENSE) | 仅需 **Node.js 18+**（零第三方依赖；一键接入 Antigravity / Codex 目前支持 **macOS / Linux**，Windows 暂仅支持命令行与网页面板）
 
-**一套放在自己电脑里的跨 AI 个人记忆文件夹**：让 **Antigravity、OpenAI Codex、Claude Desktop、Cursor** 等工具共用同一份本地 Markdown 记忆。开局只带最精简的那几条个人偏好，写长期记忆按你的档位授权，删掉一件事能各处一起清干净，完整问答原文自动 0 额度本地留档，还配了绝对只读的可视化面板。
+**一套放在自己电脑里的跨 AI 个人记忆文件夹**：让 **Antigravity、OpenAI Codex、Claude Desktop、Cursor** 等工具共用同一份本地 Markdown 记忆。开局只带最精简的那几条个人偏好，写长期记忆按你的档位授权，删掉一件事能各处一起清干净，完整问答原文支持 0 额度本地留档，还配了绝对只读的可视化面板。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/panel-dark.png">
@@ -16,8 +16,8 @@
 
 - **周一（在 Codex 写代码）**：你顺嘴说了一句“以后遇到抽象概念多画图、先讲结论再展开”。AI 记进了你的记忆柜。
 - **周二（在 Antigravity 开全新对话）**：你直接让它讲一门陌生的课——**一句话背景不用重复交代**，它开局就知道按你喜欢的画图方式讲。
-- **两周后（改主意或说“忘掉”）**：某件事不作数了，你说“我换想法了”，新决定生效、旧记录留着方便回看；你说“忘掉这件事”，详细账本和桌面便利贴一起清干净，下个对话绝对不会再冒出来。
-- **一个月后（翻某次旧讨论）**：你想起几周前聊过某个方案，就算当时没写进正式卡片，AI 也能从后台自动存好的完整问答原文里按行翻出当时的原话。
+- **两周后（改主意或说“忘掉”）**：某件事不作数了，你说“我换想法了”，新决定生效、旧记录留着方便回看；你说“忘掉这件事”，详细账本和桌面便利贴一起清干净，以后开新对话不会再把它当现行设定带出来（**放心，后台存好的历史聊天原文一字不删**）。
+- **一个月后（翻某次旧讨论）**：你想起几周前聊过某个方案，就算当时没写进正式卡片，AI 也能从本地存好的完整问答原文里按行翻出当时的原话。
 
 ---
 
@@ -48,7 +48,7 @@
 | :--- | :--- | :--- |
 | **存放在哪** | 存在厂商云端数据库里，看不见里面到底记了啥 | **存在你电脑本地的普通 Markdown / JSONL 文件里**，随时用编辑器直接打开看 |
 | **怎么写入** | AI 在后台偷偷自己记，容易混进废话或猜错的话 | **默认先放进草稿区，你点头同意后才正式保存**（也可按需调成半自动或全自动） |
-| **怎么删改** | 让 AI“忘掉”却删不干净，换个对话又冒出来；改主意会直接盖掉旧记录 | **说“忘掉”就会把各处记录一起清干净；改主意时会留着旧记录做对照，方便回看前因后果** |
+| **怎么删改** | 让 AI“忘掉”却删不干净，换个对话又冒出来；改主意会直接盖掉旧记录 | **说“忘掉”就会把账本卡片和关联便签一起清干净（不删历史聊天原文，只撤出日常现行记忆）**；改主意时会留着旧记录做对照，方便回看前因后果 |
 | **换工具用** | 绑死在单个软件里，换个 AI 就得从头再来 | **多个 AI 共用同一份本地文件**，Antigravity、Codex、Claude Desktop、Cursor 实时同步 |
 | **隐私隔离** | 所有记忆全混在一起，容易公私串台 | **可以分开设置“只给自己看”和“外部通道也能看”**；敏感档案平时默认不会被搜出来 |
 | **界面安全** | 查看和修改混在一起，手滑点错容易改坏数据 | **提供一个只能看、不能改的本地只读面板**，不用担心误点改坏 |
@@ -60,7 +60,7 @@
 核心原则：**个人记忆放 `~/.memory-cabinet/` 跟人走，具体代码项目的临时交接留在对应项目目录里**，互相不串台。
 
 ### 1. 长期便签：`HOT.md`
-每次开新对话时，自动贴在 AI 眼前的几条核心便利贴（默认上限 `3000` 字符）。每条带编号、**可见范围（scope）**和可选的**事件卡编号（`refs:`）**：
+每次开新对话时带给 AI 的核心便利贴（Antigravity 开局自动带入；Codex / 其他端通过规则指引调用 `memory_boot` 读取，默认上限 `3000` 字符）。每条带编号、**可见范围（scope）**和可选的**事件卡编号（`refs:`）**：
 
 ```markdown
 ### U-01｜all｜refs: E-2026-01-01-01
@@ -73,7 +73,7 @@
 仅限主对话可见的个人长期规划与边界提醒（外部通道自动过滤）。
 ```
 
-- **可见范围**：`all`（所有端通用）、`main`（仅主对话可见，外部机器人/子代理传 `["all", "critical"]` 时自动过滤）、`critical`（重要原则，支持双标如 `critical｜all`）。
+- **可见范围**：`all`（所有端通用）、`main`（仅本人主对话可见，给外部机器人或子代理用时会自动隐藏）、`critical`（关键原则，也可组合写成 `critical｜all` 表示“所有端都必须遵守的红线”）。
 
 ### 2. 短期近况：`NOW.md`
 专门放“这两周备考 / 某项目冲刺 / 临时出差”这类过阵子就会失效的事，每条必须带复核日期 `review_by: YYYY-MM-DD`。过了日期后，系统**自动停止把这条近况发给 AI**，并在开局提醒你收进档案或延后日期。
@@ -83,16 +83,16 @@
 
 为什么普通做法容易“改完忘旧”或“删不干净”？因为同一条结论往往同时记在**总账本（`EVENTS.md`）**里，又摘了一句话贴在**长期便签（`HOT.md`）**上——只改或只删一边，下回开新对话 AI 还会照着便签把旧事念出来。记忆柜用两条动作管住这件事：
 - **换新决定（`supersede`）**：旧卡不会删掉，而是标上 `已被 E-... 替代` 留作历史对照（平时搜索默认只看最新卡，传 `includeSuperseded: true` 可回看全过程）；同时自动同步更新关联便签。
-- **彻底忘掉（`forget`）**：删掉事件卡时，把 `HOT.md` 和 `NOW.md` 里挂着它的引用**一起清干净**，不留残留。
+- **彻底忘掉（`forget`）**：必须你明确同意才会执行。删掉事件卡时，把 `HOT.md` 和 `NOW.md` 里挂着它的引用**一起清干净**（若同一条便签同时连着别的事，只摘掉这条引用、保留其余内容），让它彻底退出日常现行记忆；**不会删除 `archive/conversations/` 里的历史聊天原文**。
 
 ### 4. 待确认候选区：`CANDIDATES.md`
 **AI 的记忆草稿箱**，防止它把随口一句玩笑或猜错的观察直接变成正式记忆。同样的话或你拒绝过的提议再次出现时会自动拦截不刷屏；放满 7 天还没处理的条目会提醒你决定。
 
 ### 5. 历史档案库：`archive/`（含自动保存的完整问答原文）
-存放专题资料、旧平台迁移原件，以及 Antigravity / Codex **自动按轮保存的完整问答原文（`archive/conversations/`）**（剔除工具刷屏和内部思考过程，只留你的提问和 AI 的正式回答）。
+存放专题资料、旧平台迁移原件，以及跨端完整问答原文（`archive/conversations/`，剔除工具刷屏和内部思考过程，只留你的提问和 AI 正式回答）：Antigravity 每轮回复结束会自动 0 额度保存（使用默认目录时还会顺手同步本机最近 3 场 Codex 对话）；单用 Codex 时可随时运行 `sync-chats` 同步；Claude Desktop / Cursor 仅共享核心 Markdown 记忆，不自动归档聊天记录。
 - **平时 0 额度消耗**：这些历史文件平时完全不发给 AI；
-- **查不到正式卡时自动帮你翻**：调用 `memory_brief` 检索时，如果便签和事件卡里没有完整匹配的结果，本地程序会自动顺手翻找 `archive/conversations/`，围绕命中的关键词截取前后上下文，再通过 `memory_read_conversation` 按行细读前后几轮；
-- **敏感档案默认隔离**：`PRIVATE.md` 等敏感文件平时搜索与自动翻查都不会读出来，只有在主对话明确聊到相关话题且显式传 `includePrivate: true` 时才会读取。
+- **查不到正式卡时自动帮你翻**：调用 `memory_brief` 检索时，如果便签和事件卡里没有完整匹配的结果，本地程序会自动顺手翻找 `archive/conversations/`，围绕关键词截取当时对话的前后几句，需要时还能通过 `memory_read_conversation` 接着翻看前后几轮；
+- **敏感档案默认隔离**：存放在 `archive/PRIVATE.md` 里的敏感内容平时搜索与自动翻查都不会读出来，只有在主对话明确聊到相关话题且显式开启 `includePrivate: true` 时才会读取。
 
 ---
 
@@ -144,28 +144,30 @@ npm test
 MEMORY_CABINET_HOME=./examples/synthetic npm run ui
 ```
 
+*(上面是 macOS / Linux 命令；Windows PowerShell 请改用 `$env:MEMORY_CABINET_HOME="./examples/synthetic"; npm run ui`。)*
+
 ### 第 2 步：一条命令装进本机
 
 ```bash
 npm run setup
 ```
 
-`npm run setup` 会自动初始化 `~/.memory-cabinet/`（绝不覆盖已有数据）、部署无依赖独立程序到 `~/.memory-cabinet/runtime/`，并自动检测本机已安装的 **Antigravity** 和 **Codex** 帮你接好配置（修改原有 `config.toml` 前自动留 `.bak` 备份；也可以手动按需指定 `--target antigravity,codex`）。
+`npm run setup` 会自动初始化 `~/.memory-cabinet/`（绝不覆盖已有数据）、部署无依赖独立程序到 `~/.memory-cabinet/runtime/`，并自动检测本机已安装的 **Antigravity** 和 **Codex** 帮你接好配置（修改原有 `config.toml` 前自动留 `.bak.memory-cabinet` 备份；一键自动接入目前支持 **macOS / Linux**，也可以手动按需指定 `--target antigravity,codex`）。
 
 ### 第 3 步：重启客户端生效
 
-- **Codex 桌面端**：按 `Cmd + Q` 完全退出后重开，即可在左侧栏直接打开只读「记忆柜」面板并启用全部 13 个 MCP 工具；
+- **Codex 桌面端**：按 `Cmd + Q` 完全退出后重开（非 macOS 请完全关闭进程后重开），即可启用全部 13 个 MCP 工具，并可在 Codex 的应用/工具入口打开只读「记忆柜」面板（或直接对 AI 说「打开记忆柜看看」）；
 - **Antigravity**：在插件管理页确认启用 `memory-cabinet`（更新后重载插件），新对话自动带上便签，每轮回复结束自动保存完整问答原文，右侧栏自带只读面板。
 
 ---
 
 ## 客户端接入说明
 
-- **OpenAI Codex（CLI / 桌面端）**：安装脚本会自动装好 Skill 与 MCP 服务；为了确保 Codex 在任意项目里都能每轮自觉查记忆，建议把 [adapters/codex/AGENTS.snippet.md](./adapters/codex/AGENTS.snippet.md) 里的 4 条规则追加到 `~/.codex/AGENTS.md` 末尾。详细排障与面板原理见 [adapters/codex/README.md](./adapters/codex/README.md)。
+- **OpenAI Codex（CLI / 桌面端）**：安装脚本会自动装好 Skill 与 MCP 服务；为了确保 Codex 在任意项目开新对话时都能自觉读取便签，**请把** [adapters/codex/AGENTS.snippet.md](./adapters/codex/AGENTS.snippet.md) 里的 4 条规则追加到 `~/.codex/AGENTS.md` 末尾。详细排障与面板原理见 [adapters/codex/README.md](./adapters/codex/README.md)。
 - **Antigravity IDE**：完整插件包（开局读取 + 每轮结束 0 额度保存问答 + 13 个 MCP 工具 + 右侧只读面板），详见 [adapters/antigravity/README.md](./adapters/antigravity/README.md)。
-- **Claude Desktop / Cursor / 其他支持 stdio MCP 的工具**：把 MCP 命令指向 `node ~/.memory-cabinet/runtime/mcp-server.mjs` 即可共用同一套记忆库。
+- **Claude Desktop / Cursor / 其他支持本地 MCP（stdio）的工具**：在客户端的 MCP JSON 配置里，把 `command` 设为 `node`，`args` 填展开 `~` 后的完整路径（例如 `["/你的用户目录/.memory-cabinet/runtime/mcp-server.mjs"]`），即可共用同一套记忆库。
 - **不支持 MCP 的工具**：直接挂载 [skill/memory-cabinet/](./skill/memory-cabinet/)，通过内置脚本与命令行工作（[skill/README.md](./skill/README.md)）。
-- **其他外部工具（如 DSH 注入/面板与 QQ/微信范围隔离）**：见 [adapters/dsh/README.md](./adapters/dsh/README.md)。
+- **其他外部工具（如旧版 DSH 接入与面板适配、QQ/微信范围隔离）**：见 [adapters/dsh/README.md](./adapters/dsh/README.md)。
 
 ---
 
@@ -178,14 +180,14 @@ npm run setup
 | `memory_read_card` | 只读 | 读取单张正式事件卡（`E-...`）全文 |
 | `memory_read_conversation` | 只读 | 读取跨端对话命中行号前后的几轮上下文 |
 | `memory_audit` | 只读 | 检查字数超没超、有没有失效引用、超 7 天未处理的候选和过期近况 |
-| `memory_open_panel` | 只读 | 返回概览快照并打开客户端只读面板 |
+| `memory_open_panel` | 只读 | 返回记忆柜概览；在支持的客户端（如 Codex 桌面端 / Antigravity）中打开只读面板，其余端返回文字概览 |
 | `memory_propose` | 写候选 | 默认入口：先写进 `CANDIDATES.md` 草稿区（自动防重） |
 | `memory_promote` | 写正式 | 把候选批准转正写入 `EVENTS.md`（按需更新 `HOT.md` / `NOW.md`） |
 | `memory_reject` | 写候选 | 驳回一条候选并留底，避免不同 AI 以后反复再提 |
-| `memory_record` | 写正式 | 用户明确说「记住这个」时直接写正式记忆（2/3 档按规则放行） |
+| `memory_record` | 写正式 | 直接写正式记忆（1 档需你明确说「记住这个」，2/3 档按规则自动放行） |
 | `memory_supersede` | 写正式 | 换新决定并保留旧卡作为历史对照，同步更新便签 |
 | `memory_forget` | 删正式 | 删卡并把便签/近况里的引用一起清干净 |
-| `memory_archive_now` | 写正式 | 收起过期或做完的近况，可选沉淀为正式事件卡 |
+| `memory_archive_now` | 写正式 | 收起过期或做完的近况，可选转存为正式事件卡 |
 
 <details>
 <summary>展开查看常用 CLI 命令行（node packages/core/cli.mjs ...）</summary>
@@ -222,9 +224,9 @@ npm run mcp
 
 | 场景 | 耗时 | 额外 Token 消耗 |
 | :--- | :--- | :--- |
-| 打开 / 刷新只读面板（Antigravity & Codex） | ~10–15 ms | **0 tokens**（纯本地读盘） |
-| 新对话开局注入（精简便签约 400 字） | <10 ms | 约 **250–350 tokens**（仅新会话读取一次） |
-| 每次回答结束后增量保存完整问答原文 | ~10–20 ms | **0 tokens**（纯本地脚本） |
+| 打开 / 刷新本地只读面板（Antigravity / 浏览器） | ~10–15 ms | **0 tokens**（纯本地读盘；Codex 桌面端内置面板另有沙箱加载开销） |
+| 新对话开局自动读取（精简便签约 400 字） | <10 ms | 约 **250–350 tokens**（仅新会话读取一次） |
+| Antigravity 每轮回答后增量保存问答原文 | ~10–20 ms | **0 tokens**（纯本地脚本） |
 | 几十 MB 历史归档与聊天原文平时常驻 | — | **0 tokens**（平时完全不进对话） |
 | 按需全库搜索（含 21 MB `.jsonl`） | ~230 ms | 仅返回命中位置前后短窗口（几百字） |
 
@@ -244,7 +246,7 @@ memory-cabinet/
 │   └── dsh/             # DSH 适配与迁移说明 → adapters/dsh/README.md
 ├── skill/               # 无 MCP 环境通用 Skill 与脚本 → skill/README.md
 ├── docs/                # 面板截图与维护者架构细节（docs/architecture.md）
-├── scripts/install.mjs  # 跨端安装与运行时打包脚本（npm run setup）
+├── scripts/install.mjs  # 跨端安装与独立运行目录部署脚本（npm run setup）
 ├── examples/synthetic/  # 100% 虚构的演示库（零个人隐私）
 ├── test/                # 自动化测试套件
 ├── 先看这个.md           # 零基础 5 分钟上手手册
@@ -252,10 +254,10 @@ memory-cabinet/
 ```
 
 运行全套 **5 组自动化测试**（`npm test`，共 **44 项**检查）：
-- `test/core.test.mjs`（13 组）：空库静默、三档权限、范围过滤、近况过期归档、删卡/替代联动、流式搜索与滑窗摘要、跨端无截断对话同步、bigram 不短路回搜、只读行读越权拦截、旧布局迁移与 TOML 子段保护；
-- `test/mcp.test.mjs`（4 组）：stdio 协议握手、13 个工具端到端链路、`memory_read_conversation` 与畸形输入容错；
-- `test/ui.test.mjs`（5 组）：只读接口、`405`/`400` 拦截、目录逐字节不变与嵌入式沙箱握手实跑；
-- `adapters/dsh/memory-cabinet-{inject,panel}/test/selftest.mjs`（22 组）：范围隔离、码点截断与只读面板回归。
+- `test/core.test.mjs`（13 组）：空库零打扰、三档权限、隐私隔离、近况过期收起、删卡/换想法联动、大聊天文件分段搜索与上下文截取、跨端无截断对话同步、中文拆词不漏搜、跨目录越权读取拦截、旧版迁移与配置文件子段保护；
+- `test/mcp.test.mjs`（4 组）：客户端连接握手、13 个工具完整跑通、`memory_read_conversation` 与异常输入不崩溃；
+- `test/ui.test.mjs`（5 组）：纯只读接口、写请求拦截（`405`/`400`）、目录逐字节不变与嵌入客户端面板后的连通测试；
+- `adapters/dsh/memory-cabinet-{inject,panel}/test/selftest.mjs`（22 组）：范围隔离、长文本安全截断（不劈坏中文/表情）与只读面板回归。
 
 ### 常见问题（FAQ）
 
@@ -263,7 +265,7 @@ memory-cabinet/
 故意分开的。把“看”和“改”隔开，既不用担心手滑点错改坏记忆或暴露本地写接口，又能确保每次写入都走统一的权限检查、防冲突锁和 `audit-log.jsonl` 记录。想改时直接跟 AI 说，或直接用编辑器改 `~/.memory-cabinet/` 里的 Markdown 文件。
 
 **Q2：更新代码并重新运行 `npm run setup` 后，面板没立刻变化？**  
-正在运行的客户端进程会把旧脚本留在内存里。按 `Cmd + Q` 完全重开 Codex 桌面端，或在 Antigravity 插件管理页重载插件，就会切到最新版。
+正在运行的客户端进程会把旧脚本留在内存里。完全退出并重开 Codex 桌面端（macOS 按 `Cmd + Q`），或在 Antigravity 插件管理页重载插件，就会切到最新版。
 
 **Q3：以后如何进一步了解底层并发锁、沙箱握手和模块设计？**  
 全部技术细节整理在 [docs/architecture.md](./docs/architecture.md) 里，不占首页篇幅。
