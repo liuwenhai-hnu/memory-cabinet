@@ -1,6 +1,6 @@
 # 记忆柜 / Memory Cabinet
 
-简体中文 | [English](./README.en.md) | [零基础 5 分钟上手](./先看这个.md) | [MIT License](./LICENSE) | 仅需 **Node.js 18+**（零第三方依赖；一键接入 Antigravity / Codex 目前支持 **macOS / Linux**，Windows 暂仅支持命令行与网页面板）
+简体中文 | [English](./README.en.md) | [在线介绍页与试玩](https://liuwenhai-hnu.github.io/memory-cabinet/) | [零基础 5 分钟上手](./先看这个.md) | [MIT License](./LICENSE) | 仅需 **Node.js 18+**（零第三方依赖；一键接入 Antigravity / Codex 目前支持 **macOS / Linux**，Windows 暂仅支持命令行与网页面板）
 
 **一套放在自己电脑里的跨 AI 个人记忆文件夹**：让 **Antigravity、OpenAI Codex、Claude Desktop、Cursor** 等工具共用同一份本地 Markdown 记忆。开局只带最精简的那几条个人偏好，写长期记忆按你的档位授权，删掉一件事能各处一起清干净，完整问答原文支持 0 额度本地留档，还配了绝对只读的可视化面板。
 
@@ -245,7 +245,7 @@ memory-cabinet/
 │   ├── codex/           # Codex Skill + MCP 配置 + 规则片段 → adapters/codex/README.md
 │   └── dsh/             # DSH 适配与迁移说明 → adapters/dsh/README.md
 ├── skill/               # 无 MCP 环境通用 Skill 与脚本 → skill/README.md
-├── docs/                # 面板截图与维护者架构细节（docs/architecture.md）
+├── docs/                # GitHub Pages 介绍网页（index.html / skill.md）、面板截图与架构笔记
 ├── scripts/install.mjs  # 跨端安装与独立运行目录部署脚本（npm run setup）
 ├── examples/synthetic/  # 100% 虚构的演示库（零个人隐私）
 ├── test/                # 自动化测试套件

@@ -1,6 +1,6 @@
 # Memory Cabinet
 
-[简体中文](./README.md) | **English** | [MIT License](./LICENSE) | Requires **Node.js 18+** (zero `npm install`, zero external dependencies; **macOS / Linux** for one-command Antigravity/Codex setup — core CLI & web UI work on Windows too)
+[简体中文](./README.md) | **English** | [Interactive Website](https://liuwenhai-hnu.github.io/memory-cabinet/) | [MIT License](./LICENSE) | Requires **Node.js 18+** (zero `npm install`, zero external dependencies; **macOS / Linux** for one-command Antigravity/Codex setup — core CLI & web UI work on Windows too)
 
 **A local-first, plain-Markdown personal memory folder shared across your AI tools.**  
 Stop re-explaining your habits, decisions, and past context every time you switch between **OpenAI Codex**, **Antigravity**, **Claude Desktop**, or **Cursor**. Your memories stay as ordinary UTF-8 Markdown files on your disk, loaded on demand, editable by you anytime, and viewable in a strictly read-only panel.
