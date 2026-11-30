@@ -303,7 +303,10 @@
     .stage-slide { grid-template-columns: 1fr; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .stage-indicator, .stage-track { transition: none; }
+    .stage-indicator, .stage-track, .demo-tab-indicator, .aside-track, #demoContent, .aside-callout {
+      transition: none;
+      animation: none;
+    }
   }
   .stage-pane {
     background: var(--mc-surface-2);
@@ -367,9 +370,6 @@
     top: 76px;
     border-left: 2px solid var(--mc-line);
     padding: 4px 0 6px 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 11px;
   }
   @media (max-width: 900px) {
     .demo-aside {
@@ -378,6 +378,45 @@
       border-top: 2px solid var(--mc-line);
       padding: 16px 0 0;
     }
+  }
+  .aside-viewport {
+    overflow: hidden;
+    width: 100%;
+  }
+  .aside-track {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .aside-slide {
+    flex: 0 0 100%;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  @keyframes mcSlideFromRight {
+    from { opacity: 0.15; transform: translate3d(18px, 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes mcSlideFromLeft {
+    from { opacity: 0.15; transform: translate3d(-18px, 0, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes mcCalloutIn {
+    from { opacity: 0.25; transform: translate3d(0, 6px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  #demoContent.slide-from-right {
+    animation: mcSlideFromRight 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #demoContent.slide-from-left {
+    animation: mcSlideFromLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .aside-callout.pulse-in {
+    animation: mcCalloutIn 0.24s ease;
   }
   .aside-eyebrow {
     font-family: var(--mc-mono);
@@ -454,26 +493,40 @@
   .kpi-sub { font-size: 11.5px; color: var(--mc-muted); }
 
   .demo-tabs {
+    position: relative;
     display: flex;
     gap: 18px;
     margin-top: 14px;
     border-bottom: 1px solid var(--mc-line);
     overflow-x: auto;
   }
+  .demo-tab-indicator {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: var(--mc-accent);
+    pointer-events: none;
+    transition:
+      transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+      width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
   .demo-tab {
+    position: relative;
+    z-index: 1;
     background: none;
     border: none;
-    border-bottom: 2px solid transparent;
-    padding: 8px 2px;
+    padding: 8px 2px 10px;
     font-size: 13.5px;
     color: var(--mc-muted);
     cursor: pointer;
     white-space: nowrap;
+    transition: color 0.2s ease;
   }
+  .demo-tab:hover { color: var(--mc-fg); }
   .demo-tab.active {
     color: var(--mc-fg);
     font-weight: 650;
-    border-bottom-color: var(--mc-accent);
   }
   .demo-toolbar {
     display: flex;
@@ -686,6 +739,9 @@
     background: #17171d;
     box-shadow: 0 2px 12px -2px rgba(122, 167, 255, 0.42);
   }
+  html[data-mc-theme="dark"] .demo-tab-indicator {
+    box-shadow: 0 1px 10px rgba(122, 167, 255, 0.55);
+  }
   html[data-mc-theme="dark"] .seg-btn.active {
     background: #1d1d24;
   }
@@ -869,6 +925,7 @@ try { if (localStorage.getItem('mc-site-theme') === 'dark') document.documentEle
           </div>
 
           <div class="demo-tabs" role="tablist" aria-label="记忆柜层级">
+            <span class="demo-tab-indicator" id="demoTabIndicator" aria-hidden="true"></span>
             <button type="button" class="demo-tab active" role="tab" aria-selected="true" data-demo-tab="hot">便签 (HOT)</button>
             <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="now">近况 (NOW)</button>
             <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="events">事件卡 (EVENTS)</button>
@@ -1328,12 +1385,15 @@ npm run setup</pre>
     ],
   };
 
+  const DEMO_TAB_ORDER = ['hot', 'now', 'events', 'candidates', 'archive'];
   let activeDemoTab = 'hot';
+  let prevDemoTabIdx = 0;
   let hotScopeView = 'main';
   let eventQuery = '';
 
   const demoContent = document.getElementById('demoContent');
   const demoAside = document.getElementById('demoAside');
+  const demoTabIndicator = document.getElementById('demoTabIndicator');
   const demoTabs = Array.from(document.querySelectorAll('[data-demo-tab]'));
   const kpiHotVal = document.getElementById('kpiHotVal');
   const kpiHotSub = document.getElementById('kpiHotSub');
@@ -1345,8 +1405,8 @@ npm run setup</pre>
     return span;
   }
 
-  function buildAsideData(matchedCount) {
-    if (activeDemoTab === 'hot') {
+  function buildAsideDataForTab(tabKey, matchedCount) {
+    if (tabKey === 'hot') {
       if (hotScopeView === 'external') {
         return {
           eyebrow: '当前视角 · 外部通道隔离',
@@ -1354,6 +1414,7 @@ npm run setup</pre>
           desc: '当把能力接给外部聊天机器人或子代理时，系统只放行 all 与 critical 范围的条目。',
           callout: '隐私隔离生效：已自动隐藏 1 条标了 main 的私人便签（M-01）及其关联事件卡，外部机器人与子代理完全看不见。',
           warm: true,
+          bucket: 'external',
           tips: ['点回左侧「本人主对话」立刻恢复 M-01', '从源头上防止私人背景外泄给外部工具'],
         };
       }
@@ -1363,28 +1424,33 @@ npm run setup</pre>
         desc: '只放最精简的长期偏好和底线（上限 3000 字），换任何 AI 工具开局都不会再重复自我介绍。',
         callout: '试着点左边切换成「外部机器人（仅公开 2 条）」，看私人便签怎么一秒隐身。',
         warm: false,
+        bucket: 'main',
         tips: ['标 all 的便签所有 AI 通用', '标 main 的便签只有你本人主对话能看见', '删掉关联事件卡时，对应便签会同步清干净'],
       };
     }
-    if (activeDemoTab === 'now') {
+    if (tabKey === 'now') {
       return {
         eyebrow: '当前所在层 · NOW.md（近况）',
         title: '带保质期的短期动态便签',
         desc: '专门记录这两周备考、项目冲刺或临时出差这类过阵子就会失效的阶段重心。',
         callout: '到期自动下架：每条近况都带复核日期，一旦过期系统会自动停止把它发给新对话，避免半年后 AI 还在问旧事。',
         warm: true,
+        bucket: 'now',
         tips: ['过期条目会提示你收起或续期', '有价值的结果可顺手转存成正式事件卡'],
       };
     }
-    if (activeDemoTab === 'events') {
+    if (tabKey === 'events') {
       const q = eventQuery.trim();
       let callout = '试试在左上方搜索框输入「复盘」，或者故意搜个不存在的词（如「显卡」）看自动回搜提示。';
       let warm = false;
+      let bucket = 'empty-q';
       if (q && matchedCount === 0) {
         callout = '事件卡无命中，真实使用会自动往下翻：此时系统会去翻找 archive/conversations/ 里存好的历史聊天原文，并按行取出前后几轮。';
         warm = true;
+        bucket = 'zero-hit';
       } else if (q && matchedCount > 0) {
         callout = '当前筛选命中 ' + matchedCount + ' 张事件卡。需要翻前因后果时，AI 会再按卡号读取整张卡片内容。';
+        bucket = 'has-hit';
       }
       return {
         eyebrow: '当前所在层 · EVENTS.md（事件卡）',
@@ -1392,16 +1458,18 @@ npm run setup</pre>
         desc: '平时不塞进新对话里占额度，只有遇到相关话题时才按关键词秒搜出来对照。',
         callout,
         warm,
+        bucket,
         tips: ['换想法（supersede）会留着旧卡做历史对照', '说忘掉（forget）会把事件卡和关联便签一起清干净'],
       };
     }
-    if (activeDemoTab === 'candidates') {
+    if (tabKey === 'candidates') {
       return {
         eyebrow: '当前所在层 · CANDIDATES.md（草稿箱）',
         title: 'AI 的待确认观察草稿区',
         desc: '默认第 1 档下，AI 平时观察到的新偏好只能先放进这里排队，不会偷偷污染你的正式记忆。',
         callout: '防刷屏提醒：放满 7 天没处理的草稿会提醒你决定；你驳回过的提议也会留底，防止不同 AI 反复再提。',
         warm: true,
+        bucket: 'candidates',
         tips: ['你点头确认即转正进正式事件卡', '用顺手了也可以切到 2 档半自动或 3 档全自动'],
       };
     }
@@ -1411,40 +1479,106 @@ npm run setup</pre>
       desc: '剔除代码刷屏和内部思考过程，把你的提问与 AI 正式回答按轮稳妥存进硬盘，平时完全不发给模型。',
       callout: '永不误删原件：就算对 AI 说“忘掉这件事”清掉了事件卡和便签，这里的历史聊天原件也一字不删；平时 0 token 不进对话。',
       warm: true,
+      bucket: 'archive',
       tips: ['正式卡片里找不到全词时才自动来这儿翻原话', '支持把外部平台的导出记录也放进来一起搜'],
     };
   }
 
-  function renderDemoAside(matchedCount = 0) {
-    if (!demoAside) return;
-    const info = buildAsideData(matchedCount);
-    demoAside.replaceChildren();
+  let asideTrack = null;
+  const asideSlides = {};
 
-    const eye = document.createElement('div');
-    eye.className = 'aside-eyebrow';
-    eye.textContent = info.eyebrow;
+  function updateAsideSlide(tabKey, matchedCount = 0, pulseIfChanged = false) {
+    const slot = asideSlides[tabKey];
+    if (!slot) return;
+    const info = buildAsideDataForTab(tabKey, matchedCount);
+    const changed = slot.lastBucket !== null && slot.lastBucket !== info.bucket;
+    slot.lastBucket = info.bucket;
 
-    const ttl = document.createElement('h4');
-    ttl.className = 'aside-title';
-    ttl.textContent = info.title;
+    slot.eye.textContent = info.eyebrow;
+    slot.ttl.textContent = info.title;
+    slot.desc.textContent = info.desc;
+    slot.box.className = 'aside-callout' + (info.warm ? ' warm' : '');
+    slot.box.textContent = info.callout;
 
-    const desc = document.createElement('p');
-    desc.className = 'aside-desc';
-    desc.textContent = info.desc;
+    if (pulseIfChanged && changed) {
+      slot.box.classList.remove('pulse-in');
+      void slot.box.offsetWidth;
+      slot.box.classList.add('pulse-in');
+    }
 
-    const box = document.createElement('div');
-    box.className = 'aside-callout' + (info.warm ? ' warm' : '');
-    box.textContent = info.callout;
-
-    const ul = document.createElement('ul');
-    ul.className = 'aside-tips';
+    slot.ul.replaceChildren();
     for (const tip of info.tips) {
       const li = document.createElement('li');
       li.textContent = tip;
-      ul.appendChild(li);
+      slot.ul.appendChild(li);
+    }
+  }
+
+  function initAsideSlides() {
+    if (!demoAside) return;
+    demoAside.replaceChildren();
+    const viewport = document.createElement('div');
+    viewport.className = 'aside-viewport';
+    asideTrack = document.createElement('div');
+    asideTrack.className = 'aside-track';
+    asideTrack.id = 'asideTrack';
+
+    for (const key of DEMO_TAB_ORDER) {
+      const slide = document.createElement('div');
+      slide.className = 'aside-slide';
+      const eye = document.createElement('div');
+      eye.className = 'aside-eyebrow';
+      const ttl = document.createElement('h4');
+      ttl.className = 'aside-title';
+      const desc = document.createElement('p');
+      desc.className = 'aside-desc';
+      const box = document.createElement('div');
+      box.className = 'aside-callout';
+      const ul = document.createElement('ul');
+      ul.className = 'aside-tips';
+
+      slide.append(eye, ttl, desc, box, ul);
+      asideTrack.appendChild(slide);
+      asideSlides[key] = { slide, eye, ttl, desc, box, ul, lastBucket: null };
+      updateAsideSlide(key, DEMO_DATA.events.length, false);
     }
 
-    demoAside.append(eye, ttl, desc, box, ul);
+    viewport.appendChild(asideTrack);
+    demoAside.appendChild(viewport);
+  }
+
+  function positionDemoTabIndicator(idx, immediate = false) {
+    const activeTab = demoTabs[idx];
+    if (!activeTab || !demoTabIndicator) return;
+    if (immediate) demoTabIndicator.style.transition = 'none';
+    demoTabIndicator.style.width = activeTab.offsetWidth + 'px';
+    demoTabIndicator.style.transform = 'translate3d(' + activeTab.offsetLeft + 'px, 0, 0)';
+    if (immediate) {
+      void demoTabIndicator.offsetWidth;
+      demoTabIndicator.style.transition = '';
+    }
+  }
+
+  function syncDemoTrack(tabIdx, immediate = false) {
+    if (!asideTrack) return;
+    if (immediate) asideTrack.style.transition = 'none';
+    asideTrack.style.transform = 'translate3d(' + (-tabIdx * 100) + '%, 0, 0)';
+    if (immediate) {
+      void asideTrack.offsetWidth;
+      asideTrack.style.transition = '';
+    }
+    positionDemoTabIndicator(tabIdx, immediate);
+  }
+
+  function animateLeftPanel(dir) {
+    if (!dir) return;
+    demoContent.classList.remove('slide-from-right', 'slide-from-left');
+    void demoContent.offsetWidth;
+    demoContent.classList.add(dir > 0 ? 'slide-from-right' : 'slide-from-left');
+  }
+
+  function renderDemoAside(matchedCount = 0, pulseIfChanged = true) {
+    updateAsideSlide(activeDemoTab, matchedCount, pulseIfChanged);
   }
 
   function renderDemo() {
@@ -1652,19 +1786,29 @@ npm run setup</pre>
     return matched.length;
   }
 
+  initAsideSlides();
   demoTabs.forEach((btn) => {
     btn.addEventListener('click', () => {
-      activeDemoTab = btn.getAttribute('data-demo-tab') || 'hot';
+      const nextKey = btn.getAttribute('data-demo-tab') || 'hot';
+      const nextIdx = Math.max(0, DEMO_TAB_ORDER.indexOf(nextKey));
+      const dir = nextIdx - prevDemoTabIdx;
+      activeDemoTab = nextKey;
+      prevDemoTabIdx = nextIdx;
       demoTabs.forEach((b) => {
         const active = b === btn;
         b.classList.toggle('active', active);
         b.setAttribute('aria-selected', String(active));
       });
+      syncDemoTrack(nextIdx, false);
       renderDemo();
+      animateLeftPanel(dir);
     });
   });
 
   renderDemo();
+  syncDemoTrack(0, true);
+  requestAnimationFrame(() => positionDemoTabIndicator(prevDemoTabIdx, true));
+  window.addEventListener('resize', () => positionDemoTabIndicator(prevDemoTabIdx, true));
 })();
 </script>
 </body>
